@@ -1,0 +1,4477 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corretor de Gabarito em Lote — CIEC Conde-BA</title>
+  <!-- PDF.js v3.11.174 UMD + Worker no escopo global (compatível com http:// e file://) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+  <!-- SheetJS para exportação real de planilha .xlsx (com fallback offline para .xls) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Tesseract.js v5 para leitura automática local (OCR) de Nome, Turma e Turno impressos -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --navy: #1b365d;
+      --navy-dark: #102442;
+      --navy-deep: #1c3582;
+      --red: #c8102e;
+      --red-bright: #d11a2a;
+      --red-soft: #fde8ec;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --emerald-soft: #d1fae5;
+      --amber: #f59e0b;
+      --amber-soft: #fef3c7;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* ==================== CABEÇALHO INSTITUCIONAL OFICIAL CIEC ==================== */
+    .ciec-letterhead {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .dual-bar {
+      display: grid;
+      grid-template-columns: 68% 12px 1fr;
+      width: 100%;
+    }
+
+    .dual-bar-top { height: 7px; }
+    .dual-bar-mid { height: 10px; }
+    .dual-bar-foot { height: 6px; }
+    .dual-navy { background: var(--navy-deep); }
+    .dual-gap { background: #ffffff; }
+    .dual-red { background: var(--red-bright); }
+
+    .letterhead-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 12px 20px 10px;
+    }
+
+    .letterhead-grid {
+      display: grid;
+      grid-template-columns: 96px 1fr 165px;
+      align-items: center;
+      gap: 18px;
+      padding: 4px 0 10px;
+    }
+
+    .logo-slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-slot svg, .logo-slot img {
+      max-width: 100%;
+      max-height: 92px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .school-center {
+      min-width: 0;
+    }
+
+    .school-eyebrow {
+      color: var(--red-bright);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .school-title {
+      margin: 0;
+      color: var(--navy-deep);
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.01em;
+    }
+
+    .school-subrow {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--navy-deep);
+    }
+
+    .sec-pill {
+      background: var(--navy-deep);
+      color: #ffffff;
+      padding: 3px 9px;
+      border-radius: 3px;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      font-weight: 800;
+    }
+
+    .letterhead-contact {
+      padding-top: 7px;
+      font-size: 0.72rem;
+      color: #334155;
+      line-height: 1.45;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .letterhead-status-bar {
+      background: #f8fafc;
+      border-top: 1px solid var(--border-light);
+      padding: 7px 20px;
+    }
+
+    .status-bar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+    }
+
+    .status-pills {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--emerald);
+      display: inline-block;
+    }
+    .status-dot.incomplete { background: var(--amber); }
+
+    @media (max-width: 760px) {
+      .letterhead-grid {
+        grid-template-columns: 70px 1fr 110px;
+        gap: 10px;
+      }
+      .school-title { font-size: 1.05rem; }
+      .school-eyebrow { font-size: 0.66rem; }
+      .letterhead-contact { font-size: 0.66rem; }
+    }
+
+    /* ==================== NAVEGAÇÃO ==================== */
+    .tabs-bar {
+      background: var(--navy);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 2px 8px rgba(16, 36, 66, 0.18);
+    }
+
+    .tabs-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 13px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .tab-btn.active {
+      color: #ffffff;
+      border-bottom-color: var(--red-bright);
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .tab-count {
+      background: var(--red-bright);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    /* ==================== LAYOUT GERAL ==================== */
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 18px 20px 30px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="search"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+
+    textarea { resize: vertical; min-height: 150px; }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--navy-dark); }
+    .btn-success { background: var(--emerald); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: var(--emerald-dark); }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #a30b24; }
+    .btn-amber { background: var(--amber); color: #fff; }
+    .btn-amber:hover:not(:disabled) { background: #d97706; }
+    .btn-outline { background: #fff; color: var(--navy); border-color: var(--border); }
+    .btn-outline:hover:not(:disabled) { background: #f8fafc; border-color: var(--navy); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+
+    @media (max-width: 960px) {
+      .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+    }
+
+    /* ==================== TAB 1: GABARITO ==================== */
+    .selector-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 14px;
+      background: #f8fafc;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-light);
+    }
+
+    .selector-bar .field { flex: 1; min-width: 150px; }
+
+    .quick-entry-box {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .quick-entry-box input {
+      font-family: 'Cascadia Mono', Consolas, monospace;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .omr-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    @media (max-width: 780px) { .omr-columns { grid-template-columns: 1fr; } }
+
+    .omr-table-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .omr-table-head {
+      background: var(--navy);
+      color: #fff;
+      display: grid;
+      grid-template-columns: 72px repeat(5, 1fr) 72px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .omr-row {
+      display: grid;
+      grid-template-columns: 72px repeat(5, 1fr) 72px;
+      align-items: center;
+      padding: 6px 10px;
+      border-top: 1px solid var(--border-light);
+      text-align: center;
+    }
+    .omr-row:nth-child(even) { background: #f8fafc; }
+    .omr-row.annulled-row { background: #fffbeb; }
+
+    .q-num { font-weight: 700; color: var(--navy); font-size: 0.86rem; }
+
+    .bubble-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--navy);
+      background: #fff;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      margin: 0 auto;
+      display: grid;
+      place-items: center;
+      transition: all 0.12s;
+    }
+    .bubble-btn:hover { background: var(--blue-soft); transform: scale(1.06); }
+    .bubble-btn.selected { background: var(--navy); color: #fff; }
+
+    .annul-toggle {
+      font-size: 0.7rem;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .annul-toggle.active { background: var(--amber); border-color: #d97706; color: #fff; }
+
+    /* ==================== TAB 2 & 3: TURMAS / LOTE / CÂMERA / PDF ==================== */
+    .mode-card-group {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    @media (max-width: 900px) { .mode-card-group { grid-template-columns: 1fr; } }
+
+    .mode-option {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      cursor: pointer;
+      background: #fff;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      transition: all 0.15s;
+    }
+    .mode-option.active {
+      border-color: var(--navy);
+      background: #eff6ff;
+    }
+    .mode-option input { margin-top: 3px; }
+
+    .camera-stage {
+      position: relative;
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 270px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .camera-stage video { width: 100%; max-height: 390px; object-fit: cover; display: block; }
+    .camera-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .camera-placeholder { color: #94a3b8; text-align: center; padding: 30px 18px; font-size: 0.88rem; }
+
+    .camera-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+
+    .next-student-banner {
+      background: linear-gradient(135deg, #eff6ff, #dbeafe);
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+      color: var(--navy-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--navy); background: #eff6ff; }
+    .dropzone strong { color: var(--navy); display: block; font-size: 0.95rem; margin-bottom: 4px; }
+    .dropzone span { font-size: 0.8rem; color: var(--text-muted); }
+
+    .progress-wrap { margin-top: 12px; display: none; }
+    .progress-wrap.visible { display: block; }
+    .progress-track { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 6px; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--navy), var(--emerald)); transition: width 0.2s; }
+
+    /* Fila de Conferência do Lote */
+    .batch-queue-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      max-height: 170px;
+      overflow-y: auto;
+      padding: 4px 2px;
+    }
+
+    .queue-chip {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.12s;
+    }
+    .queue-chip:hover { border-color: var(--navy); background: #eff6ff; }
+    .queue-chip.active { border-color: var(--navy); background: var(--navy); color: #fff; }
+    .queue-chip .q-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .queue-chip .q-dot.ok { background: var(--emerald); }
+    .queue-chip .q-dot.warn { background: var(--amber); }
+    .queue-chip .q-dot.err { background: var(--red); }
+
+    /* Inspeção */
+    .inspection-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .inspection-grid { grid-template-columns: 1fr; } }
+
+    .canvas-frame {
+      position: relative;
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .canvas-frame canvas { width: 100%; height: auto; display: block; cursor: pointer; }
+    .corner-overlay-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.76rem;
+      margin-top: 8px;
+      color: var(--text-muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+
+    .header-crop-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+      margin-bottom: 10px;
+    }
+    .header-crop-box img { width: 100%; display: block; max-height: 110px; object-fit: contain; }
+
+    .score-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f8fafc, #eff6ff);
+      border: 1px solid #bfdbfe;
+      margin-bottom: 12px;
+    }
+    .score-big { font-size: 1.85rem; font-weight: 800; color: var(--navy); line-height: 1; }
+    .score-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 3px; }
+
+    .detail-list {
+      max-height: 390px;
+      overflow-y: auto;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+    }
+    .detail-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 0.8rem;
+    }
+    .detail-item:last-child { border-bottom: none; }
+
+    .mini-opt-group { display: inline-flex; gap: 3px; }
+    .mini-opt {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+    }
+    .mini-opt.marked { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .mini-opt.key { box-shadow: 0 0 0 2px var(--emerald); }
+
+    /* ==================== TAB 4: PLANILHA ALFABÉTICA & RELATÓRIO ==================== */
+    .kpi-card {
+      background: #fff;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.6rem; font-weight: 800; color: var(--navy); margin-top: 4px; }
+
+    .chart-bars {
+      display: grid;
+      grid-template-columns: repeat(25, minmax(14px, 1fr));
+      gap: 5px;
+      align-items: end;
+      height: 135px;
+      padding: 10px 4px 0;
+      overflow-x: auto;
+    }
+    .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 3px; }
+    .bar-fill { width: 100%; min-height: 4px; border-radius: 4px 4px 0 0; background: var(--navy); }
+    .bar-fill.low { background: var(--red); }
+    .bar-fill.mid { background: var(--amber); }
+    .bar-fill.high { background: var(--emerald); }
+    .bar-pct { font-size: 0.62rem; color: var(--text-muted); font-weight: 600; }
+    .bar-lbl { font-size: 0.68rem; font-weight: 700; color: var(--navy); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 8px 9px; text-align: left; border-bottom: 1px solid var(--border-light); vertical-align: middle; }
+    th { background: #f8fafc; color: var(--navy); font-weight: 700; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.03em; }
+
+    .thumb-name { max-width: 170px; max-height: 40px; border: 1px solid var(--border-light); border-radius: 4px; display: block; margin-bottom: 3px; }
+
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.71rem; font-weight: 700; white-space: nowrap; display: inline-block; }
+    .badge-ok { background: var(--emerald-soft); color: #065f46; }
+    .badge-err { background: var(--red-soft); color: #991b1b; }
+    .badge-warn { background: var(--amber-soft); color: #92400e; }
+    .badge-info { background: var(--blue-soft); color: #1e40af; }
+    .badge-muted { background: #e2e8f0; color: #475569; }
+
+    .alert { padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 12px; border: 1px solid transparent; }
+    .alert-info { background: var(--blue-soft); border-color: #93c5fd; color: #1e3a8a; }
+    .alert-warn { background: var(--amber-soft); border-color: #fcd34d; color: #78350f; }
+    .alert-err { background: var(--red-soft); border-color: #fca5a5; color: #7f1d1d; }
+
+    details.calibration-box {
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 9px 12px;
+      background: #f8fafc;
+      margin-top: 10px;
+    }
+    details.calibration-box summary { cursor: pointer; font-weight: 600; font-size: 0.84rem; color: var(--navy); }
+
+    /* Rodapé Oficial */
+    .ciec-footer {
+      background: #ffffff;
+      border-top: 1px solid var(--border-light);
+      margin-top: 24px;
+    }
+    .ciec-footer-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 10px 20px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--navy-deep);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Relatório Oficial Print-Only Header & Assinaturas */
+    .print-report-meta {
+      display: none;
+      margin: 10px 0 14px;
+      padding: 10px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #f8fafc;
+      font-size: 0.82rem;
+    }
+    .print-signatures {
+      display: none;
+      margin-top: 34px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: #334155;
+    }
+    .sig-line {
+      border-top: 1px solid #475569;
+      padding-top: 5px;
+      margin-top: 28px;
+      font-weight: 600;
+    }
+
+    /* Modal de Logos Customizadas */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 12px;
+      max-width: 520px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--navy-dark);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      z-index: 99;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      .tabs-bar, .letterhead-status-bar, .no-print, .thumb-name { display: none !important; }
+      body { background: #fff; font-size: 11px; }
+      .ciec-letterhead { box-shadow: none; border-bottom: none; }
+      .tab-panel { display: none !important; }
+      #panel-resultados { display: block !important; }
+      .container { padding: 8px 14px; }
+      .card { box-shadow: none; border: 1px solid #cbd5e1; padding: 12px; margin-bottom: 12px; }
+      .print-report-meta { display: block !important; }
+      .print-signatures { display: grid !important; }
+      input[data-edit-name], input[data-edit-class], input[data-edit-shift] {
+        border: none !important;
+        padding: 0 !important;
+        background: transparent !important;
+        font-weight: 600;
+      }
+      th, td { padding: 5px 6px; font-size: 10.5px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== CABEÇALHO OFICIAL CIEC ==================== -->
+  <header class="ciec-letterhead">
+    <div class="dual-bar dual-bar-top">
+      <div class="dual-navy"></div><div class="dual-gap"></div><div class="dual-red"></div>
+    </div>
+
+    <div class="letterhead-inner">
+      <div class="letterhead-grid">
+        <!-- Brasão CIEC (esquerda) -->
+        <div class="logo-slot" id="ciecLogoContainer" title="Brasão CIEC Conde-Bahia"></div>
+
+        <!-- Identificação institucional (centro) -->
+        <div class="school-center">
+          <div class="school-eyebrow">REDE ESTADUAL DE ENSINO • CONDE – BAHIA</div>
+          <h1 class="school-title">CENTRO INTEGRADO DE<br />EDUCAÇÃO DO CONDE</h1>
+          <div class="school-subrow">
+            <span class="sec-pill">SECRETARIA ESCOLAR</span>
+            <span>INEP: 29155673 • SEC: 1108524 • NTE 18</span>
+          </div>
+        </div>
+
+        <!-- Logo Governo da Bahia (direita) -->
+        <div class="logo-slot" id="bahiaLogoContainer" title="Governo da Bahia - Secretaria da Educação"></div>
+      </div>
+
+      <div class="dual-bar dual-bar-mid">
+        <div class="dual-navy"></div><div class="dual-gap"></div><div class="dual-red"></div>
+      </div>
+
+      <div class="letterhead-contact">
+        <div>
+          <strong>Direção:</strong> Profa. Emileidy Maria dos Santos Neves •
+          <strong>Secretária Escolar:</strong> Jocely Brito Moreira •
+          <strong>E-mail:</strong> centrointegradoec@enova.educacao.ba.gov.br<br />
+          <strong>Endereço:</strong> Av. João Izidoro Lins, S/N – Centro – Conde – BA – CEP: 48300-000 •
+          <strong>Tel.:</strong> (75) 3429-1245
+        </div>
+        <button class="btn btn-outline btn-sm no-print" id="btnOpenLogoModal">Personalizar Logos</button>
+      </div>
+    </div>
+
+    <div class="letterhead-status-bar no-print">
+      <div class="status-bar-inner">
+        <div class="status-pills">
+          <span class="pill-badge">
+            <span class="status-dot" id="headerKeyDot"></span>
+            Gabarito ativo: <strong id="headerKeyName">—</strong> (<span id="headerKeyCount">0/25</span>)
+          </span>
+          <span class="pill-badge">
+            Turma ativa: <strong id="headerClassName">—</strong> (<span id="headerClassCount">0</span> alunos)
+          </span>
+        </div>
+        <div style="color:var(--text-muted); font-weight:600;" id="headerQueueHint">
+          Correção em Larga Escala • Câmera &amp; PDF
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== ABAS ==================== -->
+  <nav class="tabs-bar">
+    <div class="tabs-inner">
+      <button class="tab-btn active" data-tab="gabarito" id="tabBtnGabarito">1. Ordem do Gabarito</button>
+      <button class="tab-btn" data-tab="turmas" id="tabBtnTurmas">2. Turmas &amp; Lista de Alunos</button>
+      <button class="tab-btn" data-tab="corrigir" id="tabBtnCorrigir">
+        3. Corrigir em Lote (Câmera &amp; PDF) <span class="tab-count" id="batchQueueBadge">0</span>
+      </button>
+      <button class="tab-btn" data-tab="resultados" id="tabBtnResultados">
+        4. Planilha de Notas (A–Z) <span class="tab-count" id="resultsCountBadge">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- ==================== TAB 1: ORDEM DO GABARITO ==================== -->
+    <section class="tab-panel active" id="panel-gabarito">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Configurar Ordem do Gabarito (25 Questões)</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="btnNewOrder">+ Nova Ordem</button>
+            <button class="btn btn-outline btn-sm" id="btnDuplicateOrder">Duplicar</button>
+            <button class="btn btn-danger btn-sm" id="btnDeleteOrder">Excluir</button>
+          </div>
+        </div>
+
+        <div class="selector-bar">
+          <div class="field">
+            <label for="selectOrder">Gabarito / Tipo de Prova</label>
+            <select id="selectOrder"></select>
+          </div>
+          <div class="field">
+            <label for="inputOrderName">Nome da Ordem</label>
+            <input type="text" id="inputOrderName" placeholder="Ex: Gabarito A" />
+          </div>
+          <div class="field">
+            <label for="inputOrderSubject">Disciplina / Área</label>
+            <input type="text" id="inputOrderSubject" placeholder="Ex: Ciências da Natureza e Matemática" />
+          </div>
+          <div class="field" style="max-width:140px;">
+            <label for="inputOrderUnit">Unidade</label>
+            <select id="inputOrderUnit">
+              <option value="I UNIDADE">I Unidade</option>
+              <option value="II UNIDADE">II Unidade</option>
+              <option value="III UNIDADE" selected>III Unidade</option>
+              <option value="IV UNIDADE">IV Unidade</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inputOrderTeacher">Professor(a)</label>
+            <input type="text" id="inputOrderTeacher" placeholder="Nome do(a) docente" />
+          </div>
+          <div class="field" style="max-width:110px;">
+            <label for="inputMaxScore">Nota Máx.</label>
+            <input type="number" id="inputMaxScore" min="1" max="100" step="0.5" value="10" />
+          </div>
+        </div>
+
+        <div class="quick-entry-box">
+          <div style="flex:1; min-width:240px;">
+            <label for="inputQuickSequence">Digitação rápida (25 letras A–E, ex: ABCDEABCDE...)</label>
+            <input type="text" id="inputQuickSequence" maxlength="40" placeholder="Digite ou cole até 25 letras (A-E)..." />
+          </div>
+          <button class="btn btn-primary" id="btnApplySequence">Aplicar Ordem</button>
+          <button class="btn btn-outline" id="btnRandomOrder">Preencher Teste</button>
+          <button class="btn btn-outline" id="btnClearOrder">Limpar</button>
+        </div>
+
+        <div class="omr-columns" id="gabaritoGridContainer"></div>
+
+        <div style="margin-top:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <span style="font-size:0.84rem; color:var(--text-muted);" id="gabaritoStatusText"></span>
+          <button class="btn btn-success" id="btnGoToTurmas">Próximo: Turma &amp; Lista de Alunos &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TURMAS & LISTA DE ALUNOS ==================== -->
+    <section class="tab-panel" id="panel-turmas">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Cadastro da Turma e Lista de Alunos</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="btnNewClass">+ Nova Turma</button>
+              <button class="btn btn-danger btn-sm" id="btnDeleteClass">Excluir</button>
+            </div>
+          </div>
+
+          <div class="selector-bar">
+            <div class="field">
+              <label for="selectClass">Turma Selecionada</label>
+              <select id="selectClass"></select>
+            </div>
+            <div class="field">
+              <label for="inputClassName">Nome da Turma</label>
+              <input type="text" id="inputClassName" placeholder="Ex: 2º Ano B" />
+            </div>
+            <div class="field" style="max-width:145px;">
+              <label for="inputClassShift">Turno</label>
+              <select id="inputClassShift">
+                <option value="INTEGRAL 7H">Integral 7H</option>
+                <option value="Matutino">Matutino</option>
+                <option value="Vespertino">Vespertino</option>
+                <option value="Noturno">Noturno</option>
+                <option value="Integral">Integral</option>
+              </select>
+            </div>
+            <div class="field" style="max-width:95px;">
+              <label for="inputClassYear">Ano</label>
+              <input type="text" id="inputClassYear" value="2026" />
+            </div>
+          </div>
+
+          <label for="textareaRoster">Lista de Estudantes (1 nome por linha — numeração inicial como "01 - " é limpa automaticamente)</label>
+          <textarea id="textareaRoster" placeholder="Cole aqui a lista de alunos da chamada...&#10;Ana Beatriz Silva&#10;Bruno Henrique Costa&#10;Carlos Eduardo Lima"></textarea>
+
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+            <button class="btn btn-primary btn-sm" id="btnSaveRoster">Salvar Lista</button>
+            <button class="btn btn-outline btn-sm" id="btnSortRosterAZ">Ordenar Lista A–Z</button>
+            <label class="btn btn-success btn-sm" style="margin:0; cursor:pointer;" title="Extrai todos os nomes, turma e turno direto do PDF personalizado da turma">
+              Importar Turma do PDF de Cartões
+              <input type="file" id="inputImportPdfRoster" accept=".pdf,application/pdf" style="display:none;" />
+            </label>
+            <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer;">
+              Importar TXT/CSV
+              <input type="file" id="inputImportRoster" accept=".txt,.csv" style="display:none;" />
+            </label>
+            <button class="btn btn-outline btn-sm" id="btnLoadSampleRoster">Carregar Exemplo (5 alunos)</button>
+            <button class="btn btn-outline btn-sm" id="btnClearRoster">Limpar</button>
+          </div>
+
+          <div style="margin-top:16px; border-top:1px solid var(--border-light); padding-top:12px;">
+            <label>Identificação dos Estudantes ao Escanear:</label>
+            <div class="mode-card-group">
+              <label class="mode-option" id="modeOptOcr">
+                <input type="radio" name="batchMode" value="ocr_auto" />
+                <div>
+                  <strong style="font-size:0.84rem; color:var(--navy);">Ler Nome, Turma e Turno (OCR / PDF)</strong>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">Lê os dados impressos no cartão e cruza com a turma, mesmo fora de ordem.</div>
+                </div>
+              </label>
+              <label class="mode-option" id="modeOptRoster">
+                <input type="radio" name="batchMode" value="roster_order" />
+                <div>
+                  <strong style="font-size:0.84rem; color:var(--navy);">Na ordem da lista da turma</strong>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">1ª prova = 1º aluno, 2ª = 2º... (sem usar OCR).</div>
+                </div>
+              </label>
+              <label class="mode-option" id="modeOptScan">
+                <input type="radio" name="batchMode" value="scan_order" />
+                <div>
+                  <strong style="font-size:0.84rem; color:var(--navy);">Apenas ordem (#01, #02...)</strong>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">Numera pela leitura para conferir manualmente depois.</div>
+                </div>
+              </label>
+            </div>
+            <div style="margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;" id="startIndexRow">
+              <label for="numStartIndex" style="margin:0;">Iniciar associação a partir do aluno nº:</label>
+              <input type="number" id="numStartIndex" min="1" value="1" style="width:85px;" />
+              <button class="btn btn-success btn-sm" style="margin-left:auto;" id="btnGoToCorrigir">Ir para Correção em Lote &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Status da Turma (<span id="rosterSummaryCount">0</span> estudantes)</h2>
+            <span style="font-size:0.78rem; color:var(--text-muted);" id="rosterDoneCount">0 corrigidas</span>
+          </div>
+          <div class="table-wrap" style="max-height:470px; overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:48px;">Nº</th>
+                  <th>Nome do(a) Estudante</th>
+                  <th style="width:125px;">Situação</th>
+                  <th style="width:70px;">Nota</th>
+                </tr>
+              </thead>
+              <tbody id="rosterStatusBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CORRIGIR EM LOTE (CÂMERA & PDF) ==================== -->
+    <section class="tab-panel" id="panel-corrigir">
+      <div class="card" style="padding:12px 18px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div>
+              <label for="selectActiveKeyCorrigir" style="margin:0; font-size:0.74rem;">Gabarito:</label>
+              <select id="selectActiveKeyCorrigir" style="width:auto; min-width:190px; padding:6px 10px;"></select>
+            </div>
+            <div>
+              <label for="selectActiveClassCorrigir" style="margin:0; font-size:0.74rem;">Turma:</label>
+              <select id="selectActiveClassCorrigir" style="width:auto; min-width:190px; padding:6px 10px;"></select>
+            </div>
+            <div>
+              <label for="selectBatchModeCorrigir" style="margin:0; font-size:0.74rem;">Identificação:</label>
+              <select id="selectBatchModeCorrigir" style="width:auto; padding:6px 10px;">
+                <option value="ocr_auto">Ler Nome, Turma e Turno (OCR / PDF)</option>
+                <option value="roster_order">Seguir ordem da lista da turma</option>
+                <option value="scan_order">Ordem de leitura (#01, #02...)</option>
+              </select>
+            </div>
+          </div>
+          <div id="activeKeyMiniPreview" style="font-family:Consolas, monospace; font-size:0.78rem; color:var(--navy); font-weight:700;"></div>
+        </div>
+      </div>
+
+      <div id="incompleteKeyAlert" class="alert alert-warn" style="display:none;">
+        Atenção: o gabarito ativo ainda não tem todas as 25 questões preenchidas.
+      </div>
+
+      <div class="grid-2">
+        <!-- Câmera Contínua -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Câmera Contínua (Modo Esteira)</h2>
+            <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+              <input type="checkbox" id="chkAutoCapture" checked />
+              Auto-capturar e avançar
+            </label>
+          </div>
+
+          <div class="next-student-banner">
+            <span id="nextStudentLabel">Próximo na fila: <strong>Prova #01</strong></span>
+            <button class="btn btn-outline btn-sm" id="btnUndoLastScan" disabled>Desfazer Última</button>
+          </div>
+
+          <div class="camera-stage">
+            <div class="camera-placeholder" id="cameraPlaceholder">
+              Aponte para a pilha de provas e clique em <strong>Iniciar Câmera</strong>.<br />
+              Ao travar os <strong>4 quadrados pretos</strong>, o sistema corrige, salva e passa para a próxima automaticamente.
+            </div>
+            <video id="cameraVideo" autoplay playsinline muted style="display:none;"></video>
+            <canvas id="cameraOverlay" class="camera-overlay" style="display:none;"></canvas>
+          </div>
+
+          <div class="camera-controls">
+            <button class="btn btn-primary" id="btnStartCamera">Iniciar Câmera</button>
+            <button class="btn btn-danger" id="btnStopCamera" style="display:none;">Parar</button>
+            <button class="btn btn-success" id="btnCaptureNow" disabled>Capturar Agora</button>
+            <button class="btn btn-outline btn-sm" id="btnSwitchCamera" style="display:none;">Trocar Câmera</button>
+            <button class="btn btn-outline btn-sm" id="btnTorch" style="display:none;">Lanterna</button>
+            <label class="btn btn-outline" style="margin:0; cursor:pointer;">
+              Tirar Foto (Nativo)
+              <input type="file" id="inputNativePhoto" accept="image/*" capture="environment" multiple style="display:none;" />
+            </label>
+          </div>
+          <div id="cameraMsg" style="margin-top:6px; font-size:0.78rem; color:var(--text-muted);"></div>
+        </div>
+
+        <!-- Scanner PDF & Imagens em Lote -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Anexo PDF / Imagens em Larga Escala</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="btnSimulateCard">Simular 1 Cartão</button>
+              <button class="btn btn-primary btn-sm" id="btnSimulateBatch">Simular Lote (5 Provas)</button>
+            </div>
+          </div>
+
+          <div class="dropzone" id="pdfDropzone">
+            <strong>Arraste o PDF escaneado (10, 50, 100+ páginas) ou várias fotos</strong>
+            <span>As páginas e arquivos são corrigidos na ordem exata de leitura e salvos na fila da turma</span>
+            <div style="margin-top:10px;">
+              <label class="btn btn-primary" style="display:inline-flex; margin:0; cursor:pointer;">
+                Selecionar PDF(s) ou Imagens
+                <input type="file" id="inputFileUpload" accept=".pdf,application/pdf,image/*" multiple style="display:none;" />
+              </label>
+            </div>
+          </div>
+
+          <div class="progress-wrap" id="pdfProgressWrap">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.8rem; font-weight:600; color:var(--navy); gap:8px;">
+              <span id="pdfProgressText">Processando...</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="pdfProgressPct">0%</span>
+                <button class="btn btn-danger btn-sm" id="btnCancelBatch">Cancelar</button>
+              </div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="pdfProgressFill"></div>
+            </div>
+            <div style="margin-top:5px; font-size:0.76rem; color:var(--text-muted);" id="pdfProgressCounters"></div>
+          </div>
+
+          <details class="calibration-box">
+            <summary>Ajuste Fino / Sensibilidade de Leitura</summary>
+            <div style="margin-top:8px; display:grid; gap:8px;">
+              <div>
+                <label for="rangeThreshold">Sensibilidade de preenchimento: <span id="lblThresholdVal">34%</span></label>
+                <input type="range" id="rangeThreshold" min="18" max="58" value="34" style="width:100%;" />
+              </div>
+              <div class="grid-3" style="gap:10px;">
+                <div>
+                  <label for="numCalibDx">Deslocamento X (px)</label>
+                  <input type="number" id="numCalibDx" value="0" min="-30" max="30" />
+                </div>
+                <div>
+                  <label for="numCalibDy">Deslocamento Y (px)</label>
+                  <input type="number" id="numCalibDy" value="0" min="-30" max="30" />
+                </div>
+                <div>
+                  <label for="numCalibHdrDy">Cabeçalho Y (OCR)</label>
+                  <input type="number" id="numCalibHdrDy" value="0" min="-0.06" max="0.06" step="0.004" />
+                </div>
+              </div>
+              <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+                <input type="checkbox" id="chkAutoSnap" checked />
+                Auto-alinhar grade pelos círculos impressos (recomendado)
+              </label>
+              <button class="btn btn-outline btn-sm" id="btnReprocessCurrent" style="justify-self:start;">Reprocessar Prova Atual</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Fila de Conferência em Ordem de Correção -->
+      <div class="card" id="batchQueueCard" style="display:none;">
+        <div class="card-header">
+          <h2 class="card-title">Fila do Lote (Ordem de Correção: <span id="queueCountLbl">0</span> provas)</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button class="btn btn-outline btn-sm queue-filter active" data-qfilter="all">Todas</button>
+            <button class="btn btn-outline btn-sm queue-filter" data-qfilter="attention">Atenção / Revisar</button>
+            <button class="btn btn-outline btn-sm queue-filter" data-qfilter="unnamed">Sem Nome</button>
+            <button class="btn btn-success btn-sm" id="btnGoToResults">Ver Planilha Alfabética &rarr;</button>
+          </div>
+        </div>
+        <div class="batch-queue-strip" id="batchQueueStrip"></div>
+      </div>
+
+      <!-- Inspetor Visual -->
+      <div class="card" id="inspectionCard" style="display:none;">
+        <div class="card-header">
+          <h2 class="card-title">Conferência Visual — <span id="inspectSeqBadge" style="color:var(--red);"></span></h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="btnPrevExam">&larr; Anterior</button>
+            <button class="btn btn-outline btn-sm" id="btnNextExam">Próxima &rarr;</button>
+            <button class="btn btn-outline btn-sm" id="btnToggleManualCorners">Ajustar 4 Cantos</button>
+            <button class="btn btn-primary btn-sm" id="btnApplyManualCorners" style="display:none;">Aplicar Cantos</button>
+            <button class="btn btn-outline btn-sm" id="btnCancelManualCorners" style="display:none;">Cancelar</button>
+          </div>
+        </div>
+
+        <div id="detectionAlert" class="alert alert-warn" style="display:none;"></div>
+
+        <div class="inspection-grid">
+          <div>
+            <div class="canvas-frame">
+              <canvas id="inspectCanvas"></canvas>
+              <svg id="manualCornersSvg" class="corner-overlay-svg" style="display:none;"></svg>
+            </div>
+            <div class="legend-bar">
+              <span class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span> Acerto</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span> Erro</span>
+              <span class="legend-item"><span class="legend-swatch" style="border:2px dashed #2563eb; background:transparent;"></span> Gabarito</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#f59e0b;"></span> Branco / Dupla</span>
+              <span style="margin-left:auto; font-style:italic;">Clique na bolinha para corrigir manualmente.</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="header-crop-box" id="headerCropBox" style="display:none;">
+              <img id="headerCropImg" alt="Recorte manuscrito do estudante" />
+            </div>
+
+            <div class="score-hero">
+              <div>
+                <div class="score-big" id="inspectScore">0,0</div>
+                <div class="score-sub" id="inspectHits">0/25 acertos</div>
+              </div>
+              <div style="text-align:right; font-size:0.78rem;">
+                <div id="inspectOcrBadge" style="margin-bottom:4px;"></div>
+                <div id="inspectBreakdown"></div>
+              </div>
+            </div>
+
+            <div style="margin-bottom:8px;">
+              <label for="inputStudentName">Nome do(a) Estudante (Enter = salvar e avançar)</label>
+              <input type="text" id="inputStudentName" list="rosterDatalist" placeholder="Digite ou selecione da turma" />
+              <datalist id="rosterDatalist"></datalist>
+            </div>
+            <div class="grid-2" style="gap:10px; margin-bottom:10px;">
+              <div>
+                <label for="inputStudentClass">Turma</label>
+                <input type="text" id="inputStudentClass" placeholder="Ex: 1º B" />
+              </div>
+              <div>
+                <label for="inputStudentShift">Turno</label>
+                <input type="text" id="inputStudentShift" placeholder="Ex: INTEGRAL 7H" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+              <button class="btn btn-success" style="flex:1;" id="btnSaveResult">Salvar Alterações</button>
+            </div>
+
+            <div class="detail-list" id="inspectDetailList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PLANILHA ALFABÉTICA & RELATÓRIO OFICIAL ==================== -->
+    <section class="tab-panel" id="panel-resultados">
+      <!-- Metadados para Impressão Oficial -->
+      <div class="print-report-meta" id="printReportMeta"></div>
+
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="kpi-card">
+          <div class="kpi-label">Provas Corrigidas</div>
+          <div class="kpi-value" id="kpiTotal">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Média da Turma</div>
+          <div class="kpi-value" id="kpiAvg">0,0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Maior / Menor Nota</div>
+          <div class="kpi-value" id="kpiMinMax">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Aprovação (&ge; 60%)</div>
+          <div class="kpi-value" id="kpiPassRate">0%</div>
+        </div>
+      </div>
+
+      <div class="card no-print">
+        <div class="card-header">
+          <h2 class="card-title">Desempenho por Questão (% de Acerto)</h2>
+        </div>
+        <div class="chart-bars" id="questionChart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Planilha Oficial de Notas — Ordem Alfabética</h2>
+          <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-success btn-sm" id="btnExportXlsx">Exportar Excel (.xlsx) — A–Z</button>
+            <button class="btn btn-outline btn-sm" id="btnExportCsv">Exportar CSV (A–Z)</button>
+            <button class="btn btn-primary btn-sm" id="btnPrintReport">Imprimir / Salvar PDF Oficial</button>
+            <button class="btn btn-danger btn-sm" id="btnClearResults">Limpar Notas</button>
+          </div>
+        </div>
+
+        <div class="selector-bar no-print" style="margin-bottom:14px;">
+          <div class="field">
+            <label for="selectSortResults">Ordenação da Planilha</label>
+            <select id="selectSortResults">
+              <option value="alpha_asc" selected>Ordem Alfabética (A → Z)</option>
+              <option value="alpha_desc">Ordem Alfabética (Z → A)</option>
+              <option value="scan_asc">Ordem de Correção (#01 → #N)</option>
+              <option value="score_desc">Maior Nota primeiro</option>
+              <option value="score_asc">Menor Nota primeiro</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="selectFilterClass">Filtrar por Turma</label>
+            <select id="selectFilterClass"></select>
+          </div>
+          <div class="field">
+            <label for="inputSearchStudent">Buscar Estudante</label>
+            <input type="search" id="inputSearchStudent" placeholder="Filtrar por nome..." />
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; padding-bottom:6px;">
+            <input type="checkbox" id="chkIncludeAbsent" checked style="width:auto;" />
+            <label for="chkIncludeAbsent" style="margin:0; cursor:pointer;">Incluir alunos faltosos da lista</label>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:44px;">Nº</th>
+                <th>Nome do(a) Estudante</th>
+                <th>Turma</th>
+                <th>Turno</th>
+                <th style="width:62px;">Esc.</th>
+                <th>Gabarito</th>
+                <th style="width:76px;">Acertos</th>
+                <th style="width:70px;">Nota</th>
+                <th style="width:110px;">Situação</th>
+                <th class="no-print" style="width:120px;">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="print-signatures" id="printSignatures">
+          <div><div class="sig-line">Professor(a) Responsável</div></div>
+          <div><div class="sig-line">Secretária Escolar — Jocely Brito Moreira</div></div>
+          <div><div class="sig-line">Direção — Profa. Emileidy Maria dos Santos Neves</div></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== RODAPÉ OFICIAL CIEC ==================== -->
+  <footer class="ciec-footer">
+    <div class="dual-bar dual-bar-foot">
+      <div class="dual-navy"></div><div class="dual-gap"></div><div class="dual-red"></div>
+    </div>
+    <div class="ciec-footer-inner">
+      <span>CIEC • SECRETARIA DA EDUCAÇÃO DO ESTADO DA BAHIA</span>
+      <span>CONDE – BAHIA</span>
+    </div>
+  </footer>
+
+  <!-- Modal de Personalização de Logos -->
+  <div class="modal-backdrop" id="logoModal">
+    <div class="modal-box">
+      <div class="card-header" style="margin-bottom:12px;">
+        <h3 class="card-title">Personalizar Logos Oficiais (Opcional)</h3>
+        <button class="btn btn-outline btn-sm" id="btnCloseLogoModal">&times;</button>
+      </div>
+      <p style="font-size:0.82rem; color:var(--text-muted); margin-top:0;">
+        O sistema já vem com os símbolos vetoriais oficiais do CIEC e do Governo da Bahia embutidos. Caso prefira, envie as imagens PNG/JPG originais para substituir:
+      </p>
+      <div style="display:grid; gap:12px;">
+        <div>
+          <label for="inputCiecLogoFile">Brasão CIEC (PNG/JPG)</label>
+          <input type="file" id="inputCiecLogoFile" accept="image/*" />
+        </div>
+        <div>
+          <label for="inputBahiaLogoFile">Logo Governo da Bahia (PNG/JPG)</label>
+          <input type="file" id="inputBahiaLogoFile" accept="image/*" />
+        </div>
+        <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px;">
+          <button class="btn btn-outline btn-sm" id="btnResetLogos">Restaurar Símbolos Padrão</button>
+          <button class="btn btn-primary btn-sm" id="btnDoneLogoModal">Concluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. SÍMBOLOS VETORIAIS OFICIAIS (CIEC & GOVERNO DA BAHIA)
+    // =========================================================================
+    const DEFAULT_CIEC_SVG = `
+      <svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" aria-label="Brasão CIEC Conde Bahia">
+        <circle cx="110" cy="110" r="105" fill="#ffffff" stroke="#d11a2a" stroke-width="3.5"/>
+        <circle cx="110" cy="110" r="97" fill="#ffffff" stroke="#1c3582" stroke-width="6.5"/>
+        <!-- Escudo -->
+        <defs>
+          <clipPath id="ciecShieldClip">
+            <path d="M58 34 Q110 26 162 34 L162 128 Q162 152 110 156 Q58 152 58 128 Z"/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#ciecShieldClip)">
+          <rect x="58" y="25" width="52" height="135" fill="#1c3582"/>
+          <rect x="110" y="25" width="52" height="135" fill="#ffffff"/>
+          <!-- Tocha e chama -->
+          <path d="M77 62 C69 52 72 42 79 39 C78 46 82 48 84 40 C89 45 92 49 90 54 C94 50 96 47 95 43 C101 49 100 59 93 64 Z" fill="#d11a2a"/>
+          <path d="M80 61 C77 55 81 49 85 47 C86 52 90 55 88 61 Z" fill="#f59e0b"/>
+          <path d="M74 63 L95 63 L91 74 L78 74 Z" fill="#ffffff" stroke="#1c3582" stroke-width="1.5"/>
+          <rect x="82.5" y="74" width="4" height="58" rx="2" fill="#ffffff"/>
+          <!-- Livro aberto -->
+          <path d="M64 81 L83 84 L83 117 L64 114 Z" fill="#ffffff" stroke="#1c3582" stroke-width="1.5"/>
+          <path d="M104 81 L85 84 L85 117 L104 114 Z" fill="#ffffff" stroke="#1c3582" stroke-width="1.5"/>
+          <line x1="68" y1="90" x2="80" y2="91.5" stroke="#475569" stroke-width="1.4"/>
+          <line x1="68" y1="96" x2="80" y2="97.5" stroke="#475569" stroke-width="1.4"/>
+          <line x1="68" y1="102" x2="80" y2="103.5" stroke="#475569" stroke-width="1.4"/>
+          <line x1="88" y1="91.5" x2="100" y2="90" stroke="#475569" stroke-width="1.4"/>
+          <line x1="88" y1="97.5" x2="100" y2="96" stroke="#475569" stroke-width="1.4"/>
+          <line x1="88" y1="103.5" x2="100" y2="102" stroke="#475569" stroke-width="1.4"/>
+          <!-- Letras CIEC -->
+          <text x="135" y="61" text-anchor="middle" fill="#d11a2a" font-family="Arial, sans-serif" font-weight="900" font-size="25">C</text>
+          <text x="135" y="88" text-anchor="middle" fill="#d11a2a" font-family="Arial, sans-serif" font-weight="900" font-size="25">I</text>
+          <text x="135" y="115" text-anchor="middle" fill="#d11a2a" font-family="Arial, sans-serif" font-weight="900" font-size="25">E</text>
+          <text x="135" y="142" text-anchor="middle" fill="#d11a2a" font-family="Arial, sans-serif" font-weight="900" font-size="25">C</text>
+        </g>
+        <path d="M58 34 Q110 26 162 34 L162 128 Q162 152 110 156 Q58 152 58 128 Z" fill="none" stroke="#1c3582" stroke-width="3"/>
+        <line x1="110" y1="30" x2="110" y2="156" stroke="#1c3582" stroke-width="2"/>
+        <!-- Faixa CONDE / BAHIA -->
+        <path d="M24 146 Q62 174 102 175 L102 193 Q62 192 31 168 L37 159 Z" fill="#ffffff" stroke="#1c3582" stroke-width="2.4"/>
+        <path d="M196 146 Q158 174 118 175 L118 193 Q158 192 189 168 L183 159 Z" fill="#ffffff" stroke="#1c3582" stroke-width="2.4"/>
+        <rect x="97" y="172" width="26" height="24" rx="2" fill="#ffffff" stroke="#1c3582" stroke-width="2.4"/>
+        <text x="66" y="180" text-anchor="middle" fill="#1c3582" font-family="Arial, sans-serif" font-weight="800" font-size="13.5" transform="rotate(14, 66, 180)">CONDE</text>
+        <text x="154" y="180" text-anchor="middle" fill="#1c3582" font-family="Arial, sans-serif" font-weight="800" font-size="13.5" transform="rotate(-14, 154, 180)">BAHIA</text>
+      </svg>
+    `;
+
+    const DEFAULT_BAHIA_SVG = `
+      <svg viewBox="0 0 360 220" xmlns="http://www.w3.org/2000/svg" aria-label="Governo da Bahia - Secretaria da Educação">
+        <text x="180" y="39" text-anchor="middle" fill="#0b0b0b" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="37" letter-spacing="1.2">GOVERNO DA</text>
+        <!-- Bloco geométrico colorido BAHIA -->
+        <g transform="translate(20, 50)">
+          <rect x="0" y="0" width="44" height="72" fill="#f5b400"/>
+          <rect x="44" y="0" width="38" height="72" fill="#8ec63f"/>
+          <rect x="82" y="0" width="38" height="72" fill="#e61c7c"/>
+          <rect x="120" y="0" width="35" height="72" fill="#1eb5b0"/>
+          <rect x="155" y="0" width="35" height="72" fill="#f37f1b"/>
+          <rect x="190" y="0" width="34" height="72" fill="#8ec63f"/>
+          <rect x="224" y="0" width="26" height="72" fill="#d91e2a"/>
+          <rect x="250" y="0" width="35" height="72" fill="#1eb5b0"/>
+          <rect x="285" y="0" width="35" height="72" fill="#f5b400"/>
+          <!-- Triângulo azul da bandeira sobre o I -->
+          <rect x="219" y="0" width="22" height="22" fill="#124a8f"/>
+          <polygon points="230,3 222,18 238,18" fill="#ffffff"/>
+          <!-- Letras BAHIA estilizadas -->
+          <!-- B -->
+          <path d="M0 0 H30 C45 0 53 7 53 19 C53 27 48 33 41 35 C49 37 55 44 55 53 C55 65 46 72 30 72 H0 V57 H28 C35 57 38 54 38 50 C38 45 35 42 28 42 H0 V29 H26 C33 29 36 26 36 22 C36 17 33 15 26 15 H0 Z" fill="#0b0b0b"/>
+          <!-- A -->
+          <polygon points="94,0 110,0 138,72 121,72 102,22 83,72 66,72" fill="#0b0b0b"/>
+          <!-- H -->
+          <path d="M142 0 H158 V29 H187 V0 H203 V72 H187 V43 H158 V72 H142 Z" fill="#0b0b0b"/>
+          <!-- I -->
+          <rect x="221" y="25" width="18" height="47" fill="#0b0b0b"/>
+          <!-- A -->
+          <polygon points="274,0 290,0 318,72 301,72 282,22 263,72 246,72" fill="#0b0b0b"/>
+        </g>
+        <text x="180" y="150" text-anchor="middle" fill="#111827" font-family="Segoe UI, Arial, sans-serif" font-weight="600" font-size="16" letter-spacing="0.8">SECRETARIA DA EDUCAÇÃO</text>
+        <line x1="20" y1="164" x2="340" y2="164" stroke="#111827" stroke-width="1.6"/>
+        <text x="180" y="196" text-anchor="middle" fill="#0b0b0b" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="25" letter-spacing="0.6">DO LADO DA GENTE</text>
+      </svg>
+    `;
+
+    // =========================================================================
+    // 2. CONSTANTES E GEOMETRIA DO CARTÃO-RESPOSTA CIEC (25 QUESTÕES, A–E)
+    // =========================================================================
+    const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+    const TOTAL_QUESTIONS = 25;
+    const WARP_W = 1200;
+    const WARP_H = 800;
+    const BUBBLE_R = 16.5;
+
+    const LEFT_COLS_U = [0.220, 0.274, 0.329, 0.383, 0.438];
+    const RIGHT_COLS_U = [0.704, 0.758, 0.812, 0.867, 0.921];
+    const ROW_V0 = 0.149;
+    const ROW_DV = 0.0644;
+
+    const STORE_ORDERS = 'ciec_omr_v2_orders';
+    const STORE_ACTIVE_ORDER = 'ciec_omr_v2_active_order';
+    const STORE_CLASSES = 'ciec_omr_v2_classes';
+    const STORE_ACTIVE_CLASS = 'ciec_omr_v2_active_class';
+    const STORE_RESULTS = 'ciec_omr_v2_results';
+    const STORE_PREFS = 'ciec_omr_v2_prefs';
+    const STORE_LOGOS = 'ciec_omr_v2_logos';
+
+    const PT_BR_COLLATOR = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+
+    if (window.pdfjsLib && window.location.protocol !== 'file:') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // 3. ESTADO DA APLICAÇÃO
+    // =========================================================================
+    const inMemoryCanvases = new Map(); // resultId -> { sourceCanvas, warpedCanvas }
+
+    const state = {
+      orders: [],
+      activeOrderId: null,
+      classes: [],
+      activeClassId: null,
+      results: [],
+      prefs: {
+        batchMode: 'ocr_auto',
+        startIndex: 1,
+        thresholdPct: 34,
+        calibDx: 0,
+        calibDy: 0,
+        calibHdrDy: 0,
+        autoSnap: true
+      },
+      logos: { ciec: null, bahia: null },
+      currentResultId: null,
+      queueFilter: 'all',
+      manualCornerMode: false,
+      manualCorners: null,
+      batchCancelRequested: false,
+      cameraStream: null,
+      cameraFacing: 'environment',
+      torchOn: false,
+      cameraLoopId: null,
+      stableFrames: 0,
+      lastCaptureTime: 0,
+      isCapturingCamera: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.23);
+      } catch (_) {}
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function fmtScore(val) {
+      return Number(val || 0).toFixed(1).replace('.', ',');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getActiveOrder() {
+      return state.orders.find((o) => o.id === state.activeOrderId) || state.orders[0];
+    }
+
+    function getActiveClass() {
+      return state.classes.find((c) => c.id === state.activeClassId) || state.classes[0];
+    }
+
+    function nextBatchSeq() {
+      return state.results.reduce((m, r) => Math.max(m, r.batchSeq || 0), 0) + 1;
+    }
+
+    function createEmptyOrder(name = 'Gabarito A', subject = 'Ciências da Natureza e Matemática') {
+      return {
+        id: uid('ord'),
+        name,
+        subject,
+        unit: 'III UNIDADE',
+        teacher: '',
+        maxScore: 10,
+        answers: Array(TOTAL_QUESTIONS).fill(null),
+        annulled: Array(TOTAL_QUESTIONS).fill(false)
+      };
+    }
+
+    function createEmptyClass(name = '1º B', shift = 'INTEGRAL 7H') {
+      return {
+        id: uid('cls'),
+        name,
+        shift,
+        year: '2026',
+        students: []
+      };
+    }
+
+    // =========================================================================
+    // 4. PERSISTÊNCIA SEGURA PARA LARGAS ESCALAS
+    // =========================================================================
+    function saveState() {
+      try {
+        localStorage.setItem(STORE_ORDERS, JSON.stringify(state.orders));
+        localStorage.setItem(STORE_ACTIVE_ORDER, state.activeOrderId || '');
+        localStorage.setItem(STORE_CLASSES, JSON.stringify(state.classes));
+        localStorage.setItem(STORE_ACTIVE_CLASS, state.activeClassId || '');
+        localStorage.setItem(STORE_PREFS, JSON.stringify(state.prefs));
+        localStorage.setItem(STORE_LOGOS, JSON.stringify(state.logos));
+      } catch (e) {
+        console.warn('Erro ao salvar configurações:', e);
+      }
+
+      const serializeResults = (keepThumbs, keepHeaders) =>
+        JSON.stringify(state.results.map((r) => ({
+          ...r,
+          warpedThumbDataUrl: keepThumbs ? r.warpedThumbDataUrl : null,
+          headerCropDataUrl: keepHeaders ? r.headerCropDataUrl : null
+        })));
+
+      try {
+        localStorage.setItem(STORE_RESULTS, serializeResults(true, true));
+      } catch (_) {
+        try {
+          localStorage.setItem(STORE_RESULTS, serializeResults(false, true));
+        } catch (__) {
+          try {
+            localStorage.setItem(STORE_RESULTS, serializeResults(false, false));
+          } catch (___) {}
+        }
+      }
+    }
+
+    function loadState() {
+      try {
+        const rawOrders = JSON.parse(localStorage.getItem(STORE_ORDERS) || 'null');
+        if (Array.isArray(rawOrders) && rawOrders.length > 0) {
+          state.orders = rawOrders;
+        } else {
+          const defA = createEmptyOrder('Gabarito A (Padrão)', 'Ciências da Natureza e Matemática');
+          defA.answers = ['A','B','C','D','E','A','C','B','D','E','B','A','D','C','E','A','B','D','C','E','A','D','B','C','E'];
+          const defB = createEmptyOrder('Gabarito B', 'Ciências da Natureza e Matemática');
+          defB.answers = ['E','D','C','B','A','E','C','D','B','A','D','E','B','C','A','E','D','B','C','A','E','B','D','C','A'];
+          state.orders = [defA, defB];
+        }
+        const savedOrder = localStorage.getItem(STORE_ACTIVE_ORDER);
+        state.activeOrderId = state.orders.some((o) => o.id === savedOrder) ? savedOrder : state.orders[0].id;
+
+        const rawClasses = JSON.parse(localStorage.getItem(STORE_CLASSES) || 'null');
+        if (Array.isArray(rawClasses) && rawClasses.length > 0) {
+          state.classes = rawClasses;
+        } else {
+          const c1 = createEmptyClass('2º B', 'INTEGRAL 7H');
+          c1.students = [
+            'ANA BEATRIZ SANTOS OLIVEIRA',
+            'BRUNO HENRIQUE COSTA LIMA',
+            'CARLOS EDUARDO FERREIRA SOUZA',
+            'DANIELA ALMEIDA NASCIMENTO',
+            'MARINA VASCONCELOS LEITE'
+          ];
+          state.classes = [c1];
+        }
+        const savedCls = localStorage.getItem(STORE_ACTIVE_CLASS);
+        state.activeClassId = state.classes.some((c) => c.id === savedCls) ? savedCls : state.classes[0].id;
+
+        const rawResults = JSON.parse(localStorage.getItem(STORE_RESULTS) || '[]');
+        if (Array.isArray(rawResults)) state.results = rawResults;
+
+        const rawPrefs = JSON.parse(localStorage.getItem(STORE_PREFS) || 'null');
+        if (rawPrefs) state.prefs = { ...state.prefs, ...rawPrefs };
+
+        const rawLogos = JSON.parse(localStorage.getItem(STORE_LOGOS) || 'null');
+        if (rawLogos) state.logos = { ...state.logos, ...rawLogos };
+      } catch (_) {
+        state.orders = [createEmptyOrder()];
+        state.activeOrderId = state.orders[0].id;
+        state.classes = [createEmptyClass()];
+        state.activeClassId = state.classes[0].id;
+        state.results = [];
+      }
+    }
+
+    function renderInstitutionalLogos() {
+      $('ciecLogoContainer').innerHTML = state.logos.ciec
+        ? `<img src="${state.logos.ciec}" alt="Brasão CIEC" />`
+        : DEFAULT_CIEC_SVG;
+      $('bahiaLogoContainer').innerHTML = state.logos.bahia
+        ? `<img src="${state.logos.bahia}" alt="Logo Governo da Bahia" />`
+        : DEFAULT_BAHIA_SVG;
+    }
+
+    // =========================================================================
+    // 5. MOTOR OMR (DETECÇÃO, HOMOGRAFIA, AUTO-ALINHAMENTO E CORREÇÃO)
+    // =========================================================================
+    function inkLuma(r, g, b) {
+      return 0.50 * r + 0.38 * g + 0.12 * b;
+    }
+
+    function detectFiducials(srcCanvas) {
+      const srcW = srcCanvas.width;
+      const srcH = srcCanvas.height;
+      const maxDim = 800;
+      const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+      const w = Math.max(60, Math.round(srcW * scale));
+      const h = Math.max(60, Math.round(srcH * scale));
+
+      const tmp = document.createElement('canvas');
+      tmp.width = w;
+      tmp.height = h;
+      const tctx = tmp.getContext('2d', { willReadFrequently: true });
+      tctx.drawImage(srcCanvas, 0, 0, w, h);
+      const data = tctx.getImageData(0, 0, w, h).data;
+      const n = w * h;
+
+      const gray = new Uint8Array(n);
+      const integral = new Int32Array((w + 1) * (h + 1));
+      const stride = w + 1;
+
+      for (let y = 0; y < h; y++) {
+        let rowSum = 0;
+        const rowOff = y * w;
+        const intRow = (y + 1) * stride;
+        const intPrev = y * stride;
+        for (let x = 0; x < w; x++) {
+          const i4 = (rowOff + x) * 4;
+          const v = Math.round(inkLuma(data[i4], data[i4 + 1], data[i4 + 2]));
+          gray[rowOff + x] = v;
+          rowSum += v;
+          integral[intRow + x + 1] = integral[intPrev + x + 1] + rowSum;
+        }
+      }
+
+      const winHalf = Math.max(12, Math.round(Math.min(w, h) / 44));
+      const C_OFFSET = 28;
+      const binary = new Uint8Array(n);
+
+      for (let y = 0; y < h; y++) {
+        const y0 = Math.max(0, y - winHalf);
+        const y1 = Math.min(h - 1, y + winHalf);
+        const iy0 = y0 * stride;
+        const iy1 = (y1 + 1) * stride;
+        for (let x = 0; x < w; x++) {
+          const x0 = Math.max(0, x - winHalf);
+          const x1 = Math.min(w - 1, x + winHalf);
+          const count = (y1 - y0 + 1) * (x1 - x0 + 1);
+          const sum = integral[iy1 + x1 + 1] - integral[iy0 + x1 + 1] - integral[iy1 + x0] + integral[iy0 + x0];
+          const idx = y * w + x;
+          if (gray[idx] < (sum / count) - C_OFFSET && gray[idx] < 145) {
+            binary[idx] = 1;
+          }
+        }
+      }
+
+      const visited = new Uint8Array(n);
+      const queue = new Int32Array(n);
+      const minArea = Math.max(16, 0.00010 * n);
+      const maxArea = 0.008 * n;
+      const candidates = [];
+
+      for (let i = 0; i < n; i++) {
+        if (!binary[i] || visited[i]) continue;
+        let head = 0, tail = 0;
+        queue[tail++] = i;
+        visited[i] = 1;
+
+        let area = 0, sumX = 0, sumY = 0, sumCoreGray = 0;
+        let minX = w, maxX = 0, minY = h, maxY = 0;
+
+        while (head < tail) {
+          const cur = queue[head++];
+          const cx = cur % w;
+          const cy = (cur - cx) / w;
+          area++;
+          sumX += cx;
+          sumY += cy;
+          sumCoreGray += gray[cur];
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+
+          if (cx > 0 && binary[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+          if (cx < w - 1 && binary[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+          if (cy > 0 && binary[cur - w] && !visited[cur - w]) { visited[cur - w] = 1; queue[tail++] = cur - w; }
+          if (cy < h - 1 && binary[cur + w] && !visited[cur + w]) { visited[cur + w] = 1; queue[tail++] = cur + w; }
+        }
+
+        if (area < minArea || area > maxArea) continue;
+        const bw = maxX - minX + 1;
+        const bh = maxY - minY + 1;
+        const ar = bw / bh;
+        if (ar < 0.58 || ar > 1.72) continue;
+
+        const fillRatio = area / (bw * bh);
+        if (fillRatio < 0.50) continue;
+
+        const cx = sumX / area;
+        const cy = sumY / area;
+        const coreMean = sumCoreGray / area;
+
+        const rad = Math.max(bw, bh) * 0.5;
+        const ringVals = [];
+        for (let a = 0; a < 16; a++) {
+          const ang = (a / 16) * Math.PI * 2;
+          for (const mult of [1.55, 2.0]) {
+            const rx = Math.round(cx + Math.cos(ang) * rad * mult);
+            const ry = Math.round(cy + Math.sin(ang) * rad * mult);
+            if (rx >= 0 && rx < w && ry >= 0 && ry < h) {
+              ringVals.push(gray[ry * w + rx]);
+            }
+          }
+        }
+        if (ringVals.length < 8) continue;
+        ringVals.sort((a, b) => a - b);
+        const ringBright = ringVals[Math.floor(ringVals.length * 0.75)];
+        const contrast = ringBright - coreMean;
+        if (contrast < 35) continue;
+
+        const squareness = 1 - Math.abs(1 - ar);
+        const score = fillRatio * 40 + squareness * 35 + Math.min(100, contrast) * 0.35;
+        candidates.push({ cx, cy, area, bw, bh, score });
+      }
+
+      if (candidates.length < 4) return null;
+      candidates.sort((a, b) => b.score - a.score);
+      const top = candidates.slice(0, 35);
+
+      const sampleGray = (gx, gy) => {
+        const ix = Math.round(gx);
+        const iy = Math.round(gy);
+        if (ix < 0 || ix >= w || iy < 0 || iy >= h) return 255;
+        return gray[iy * w + ix];
+      };
+
+      const bilerp = (tl, tr, bl, br, u, v) => ({
+        x: (1 - u) * (1 - v) * tl.cx + u * (1 - v) * tr.cx + (1 - u) * v * bl.cx + u * v * br.cx,
+        y: (1 - u) * (1 - v) * tl.cy + u * (1 - v) * tr.cy + (1 - u) * v * bl.cy + u * v * br.cy
+      });
+
+      const scoreQuadContent = (tl, tr, bl, br) => {
+        let leftHdr = 0, rightHdr = 0, gap = 0;
+        const vs = [0.065, 0.085, 0.105];
+        const leftUs = [0.10, 0.18, 0.26, 0.34, 0.42];
+        const rightUs = [0.58, 0.66, 0.74, 0.82, 0.90];
+        const gapUs = [0.49, 0.50, 0.51];
+        for (const v of vs) {
+          for (const u of leftUs) { const p = bilerp(tl, tr, bl, br, u, v); leftHdr += sampleGray(p.x, p.y); }
+          for (const u of rightUs) { const p = bilerp(tl, tr, bl, br, u, v); rightHdr += sampleGray(p.x, p.y); }
+          for (const u of gapUs) { const p = bilerp(tl, tr, bl, br, u, v); gap += sampleGray(p.x, p.y); }
+        }
+        return (gap / 9 - leftHdr / 15) + (gap / 9 - rightHdr / 15);
+      };
+
+      let bestQuad = null;
+      let bestTotalScore = -Infinity;
+      const m = top.length;
+
+      for (let i = 0; i < m - 3; i++) {
+        for (let j = i + 1; j < m - 2; j++) {
+          for (let k = j + 1; k < m - 1; k++) {
+            for (let l = k + 1; l < m; l++) {
+              const pts = [top[i], top[j], top[k], top[l]];
+              const areas = pts.map((p) => p.area);
+              const maxA = Math.max(...areas);
+              const minA = Math.min(...areas);
+              if (maxA / minA > 2.6) continue;
+
+              let tl = pts[0], tr = pts[0], bl = pts[0], br = pts[0];
+              for (const p of pts) {
+                if (p.cx + p.cy < tl.cx + tl.cy) tl = p;
+                if (p.cx + p.cy > br.cx + br.cy) br = p;
+                if (p.cx - p.cy > tr.cx - tr.cy) tr = p;
+                if (p.cx - p.cy < bl.cx - bl.cy) bl = p;
+              }
+              if (new Set([tl, tr, bl, br]).size !== 4) continue;
+
+              const poly = [tl, tr, br, bl];
+              let sign = 0, convex = true;
+              for (let e = 0; e < 4; e++) {
+                const a = poly[e], b = poly[(e + 1) % 4], c = poly[(e + 2) % 4];
+                const cross = (b.cx - a.cx) * (c.cy - b.cy) - (b.cy - a.cy) * (c.cx - b.cx);
+                if (Math.abs(cross) < 50) { convex = false; break; }
+                const s = Math.sign(cross);
+                if (sign === 0) sign = s;
+                else if (s !== sign) { convex = false; break; }
+              }
+              if (!convex) continue;
+
+              const topDx = tr.cx - tl.cx, topDy = tr.cy - tl.cy;
+              const botDx = br.cx - bl.cx, botDy = br.cy - bl.cy;
+              const leftDx = bl.cx - tl.cx, leftDy = bl.cy - tl.cy;
+              const rightDx = br.cx - tr.cx, rightDy = br.cy - tr.cy;
+
+              const topLen = Math.hypot(topDx, topDy);
+              const botLen = Math.hypot(botDx, botDy);
+              const leftLen = Math.hypot(leftDx, leftDy);
+              const rightLen = Math.hypot(rightDx, rightDy);
+
+              if (topLen < w * 0.18 || leftLen < h * 0.12) continue;
+              const horizRatio = topLen / botLen;
+              const vertRatio = leftLen / rightLen;
+              if (horizRatio < 0.68 || horizRatio > 1.45 || vertRatio < 0.68 || vertRatio > 1.45) continue;
+
+              const diffH = Math.abs(Math.atan2(topDy, topDx) - Math.atan2(botDy, botDx)) * (180 / Math.PI);
+              const diffV = Math.abs(Math.atan2(leftDy, leftDx) - Math.atan2(rightDy, rightDx)) * (180 / Math.PI);
+              if (diffH > 22 || diffV > 22) continue;
+
+              const quadAspect = (topLen + botLen) / (leftLen + rightLen);
+              if (quadAspect < 1.10 || quadAspect > 1.95) continue;
+
+              const contentScore = scoreQuadContent(tl, tr, bl, br);
+              if (contentScore < 40) continue;
+
+              const totalScore = (120 - Math.abs(quadAspect - 1.50) * 140) +
+                (40 - (maxA / minA - 1) * 20) +
+                (tl.score + tr.score + bl.score + br.score) * 0.25 +
+                contentScore * 1.4;
+
+              if (totalScore > bestTotalScore) {
+                bestTotalScore = totalScore;
+                bestQuad = { tl, tr, bl, br, contentScore };
+              }
+            }
+          }
+        }
+      }
+
+      if (!bestQuad) return null;
+
+      const invScale = 1 / scale;
+      const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      const refineCenter = (pt) => {
+        const ox = pt.cx * invScale;
+        const oy = pt.cy * invScale;
+        const r = Math.max(8, Math.round(Math.max(pt.bw, pt.bh) * invScale * 0.8));
+        const x0 = Math.max(0, Math.round(ox - r));
+        const y0 = Math.max(0, Math.round(oy - r));
+        const x1 = Math.min(srcW - 1, Math.round(ox + r));
+        const y1 = Math.min(srcH - 1, Math.round(oy + r));
+        const patch = srcCtx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+        const pd = patch.data, pw = patch.width, ph = patch.height;
+
+        let minL = 255, maxL = 0;
+        for (let p = 0; p < pd.length; p += 4) {
+          const l = inkLuma(pd[p], pd[p + 1], pd[p + 2]);
+          if (l < minL) minL = l;
+          if (l > maxL) maxL = l;
+        }
+        const thresh = minL + (maxL - minL) * 0.42;
+        let sx = 0, sy = 0, cnt = 0;
+        for (let py = 0; py < ph; py++) {
+          for (let px = 0; px < pw; px++) {
+            const i4 = (py * pw + px) * 4;
+            if (inkLuma(pd[i4], pd[i4 + 1], pd[i4 + 2]) <= thresh) {
+              sx += x0 + px; sy += y0 + py; cnt++;
+            }
+          }
+        }
+        return cnt > 10 ? { x: sx / cnt, y: sy / cnt } : { x: ox, y: oy };
+      };
+
+      return {
+        tl: refineCenter(bestQuad.tl),
+        tr: refineCenter(bestQuad.tr),
+        bl: refineCenter(bestQuad.bl),
+        br: refineCenter(bestQuad.br),
+        confidence: Math.min(1, bestQuad.contentScore / 260)
+      };
+    }
+
+    function computeHomography(dstPts, srcPts) {
+      const A = [], b = [];
+      for (let i = 0; i < 4; i++) {
+        const x = dstPts[i].x, y = dstPts[i].y;
+        const X = srcPts[i].x, Y = srcPts[i].y;
+        A.push([x, y, 1, 0, 0, 0, -X * x, -X * y]); b.push(X);
+        A.push([0, 0, 0, x, y, 1, -Y * x, -Y * y]); b.push(Y);
+      }
+      const n = 8;
+      for (let col = 0; col < n; col++) {
+        let pivot = col, maxVal = Math.abs(A[col][col]);
+        for (let row = col + 1; row < n; row++) {
+          const v = Math.abs(A[row][col]);
+          if (v > maxVal) { maxVal = v; pivot = row; }
+        }
+        if (pivot !== col) { [A[col], A[pivot]] = [A[pivot], A[col]]; [b[col], b[pivot]] = [b[pivot], b[col]]; }
+        const div = A[col][col] || 1e-12;
+        for (let j = col; j < n; j++) A[col][j] /= div;
+        b[col] /= div;
+        for (let row = 0; row < n; row++) {
+          if (row === col || A[row][col] === 0) continue;
+          const factor = A[row][col];
+          for (let j = col; j < n; j++) A[row][j] -= factor * A[col][j];
+          b[row] -= factor * b[col];
+        }
+      }
+      return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
+    }
+
+    function warpCard(srcCanvas, corners) {
+      const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      const sw = srcCanvas.width, sh = srcCanvas.height;
+      const sdata = srcCtx.getImageData(0, 0, sw, sh).data;
+
+      const H = computeHomography(
+        [{ x: 0, y: 0 }, { x: WARP_W, y: 0 }, { x: 0, y: WARP_H }, { x: WARP_W, y: WARP_H }],
+        [corners.tl, corners.tr, corners.bl, corners.br]
+      );
+
+      const warpedCanvas = document.createElement('canvas');
+      warpedCanvas.width = WARP_W;
+      warpedCanvas.height = WARP_H;
+      const wCtx = warpedCanvas.getContext('2d', { willReadFrequently: true });
+      const outImg = wCtx.createImageData(WARP_W, WARP_H);
+      const od = outImg.data;
+
+      const sampleBilinear = (sx, sy, outArr, outIdx) => {
+        if (sx < 0 || sx >= sw - 1 || sy < 0 || sy >= sh - 1) {
+          outArr[outIdx] = 255; outArr[outIdx + 1] = 255; outArr[outIdx + 2] = 255; outArr[outIdx + 3] = 255;
+          return false;
+        }
+        const x0 = sx | 0, y0 = sy | 0;
+        const fx = sx - x0, fy = sy - y0;
+        const fx1 = 1 - fx, fy1 = 1 - fy;
+        const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
+        const w00 = fx1 * fy1, w10 = fx * fy1, w01 = fx1 * fy, w11 = fx * fy;
+        outArr[outIdx] = (sdata[i00] * w00 + sdata[i10] * w10 + sdata[i01] * w01 + sdata[i11] * w11) | 0;
+        outArr[outIdx + 1] = (sdata[i00 + 1] * w00 + sdata[i10 + 1] * w10 + sdata[i01 + 1] * w01 + sdata[i11 + 1] * w11) | 0;
+        outArr[outIdx + 2] = (sdata[i00 + 2] * w00 + sdata[i10 + 2] * w10 + sdata[i01 + 2] * w01 + sdata[i11 + 2] * w11) | 0;
+        outArr[outIdx + 3] = 255;
+        return true;
+      };
+
+      for (let y = 0; y < WARP_H; y++) {
+        for (let x = 0; x < WARP_W; x++) {
+          const denom = H[6] * x + H[7] * y + 1;
+          sampleBilinear((H[0] * x + H[1] * y + H[2]) / denom, (H[3] * x + H[4] * y + H[5]) / denom, od, (y * WARP_W + x) * 4);
+        }
+      }
+      wCtx.putImageData(outImg, 0, 0);
+
+      // Helper para recortar qualquer retângulo normalizado (u0..u1, v0..v1) via homografia
+      const cropNormalizedRegion = (u0, u1, v0, v1, outW, outH) => {
+        const c = document.createElement('canvas');
+        c.width = outW;
+        c.height = outH;
+        const ctx = c.getContext('2d');
+        const img = ctx.createImageData(outW, outH);
+        const d = img.data;
+        let oob = 0;
+        for (let py = 0; py < outH; py++) {
+          const y = (v0 + (py / (outH - 1)) * (v1 - v0)) * WARP_H;
+          for (let px = 0; px < outW; px++) {
+            const x = (u0 + (px / (outW - 1)) * (u1 - u0)) * WARP_W;
+            const denom = H[6] * x + H[7] * y + 1;
+            if (!sampleBilinear((H[0] * x + H[1] * y + H[2]) / denom, (H[3] * x + H[4] * y + H[5]) / denom, d, (py * outW + px) * 4)) {
+              oob++;
+            }
+          }
+        }
+        if (oob >= outW * outH * 0.55) return null;
+        ctx.putImageData(img, 0, 0);
+        return c;
+      };
+
+      const hdrDy = Number(state.prefs.calibHdrDy) || 0;
+      const hdrCanvas = cropNormalizedRegion(0, 1, -0.40 + hdrDy, -0.11 + hdrDy, 900, 210);
+      const headerCropDataUrl = hdrCanvas ? hdrCanvas.toDataURL('image/jpeg', 0.80) : null;
+
+      // Recortes exatos dos campos impressos para OCR
+      const nomeCanvas = cropNormalizedRegion(0.012, 0.982, -0.311 + hdrDy, -0.252 + hdrDy, 960, 96);
+      const turmaCanvas = cropNormalizedRegion(0.088, 0.330, -0.217 + hdrDy, -0.159 + hdrDy, 340, 84);
+      const turnoCanvas = cropNormalizedRegion(0.434, 0.667, -0.217 + hdrDy, -0.159 + hdrDy, 340, 84);
+
+      return {
+        warpedCanvas,
+        headerCropDataUrl,
+        fieldCrops: { nomeCanvas, turmaCanvas, turnoCanvas }
+      };
+    }
+
+    function buildBaseTableCenters(side) {
+      const list = [];
+      if (side === 'left') {
+        for (let r = 0; r < 13; r++) {
+          const cy = (ROW_V0 + r * ROW_DV) * WARP_H;
+          for (let c = 0; c < 5; c++) list.push({ q: r, opt: c, x: LEFT_COLS_U[c] * WARP_W, y: cy });
+        }
+      } else {
+        for (let r = 0; r < 12; r++) {
+          const cy = (ROW_V0 + r * ROW_DV) * WARP_H;
+          for (let c = 0; c < 5; c++) list.push({ q: 13 + r, opt: c, x: RIGHT_COLS_U[c] * WARP_W, y: cy });
+        }
+      }
+      return list;
+    }
+
+    function refineGridAlignment(warpedImgData, autoSnap = true, calibDx = 0, calibDy = 0) {
+      const data = warpedImgData.data, W = warpedImgData.width, H = warpedImgData.height;
+      const lumaAt = (x, y) => {
+        const ix = Math.round(x), iy = Math.round(y);
+        if (ix < 0 || ix >= W || iy < 0 || iy >= H) return 245;
+        const i4 = (iy * W + ix) * 4;
+        return 0.30 * data[i4] + 0.59 * data[i4 + 1] + 0.11 * data[i4 + 2];
+      };
+      const ringAngles = 12, dirs = [];
+      for (let a = 0; a < ringAngles; a++) {
+        const ang = (a / ringAngles) * Math.PI * 2;
+        dirs.push({ ca: Math.cos(ang), sa: Math.sin(ang) });
+      }
+
+      const alignSide = (centers, pivotX, pivotY) => {
+        if (!autoSnap) return centers.map((b) => ({ ...b, x: b.x + calibDx, y: b.y + calibDy }));
+
+        const evalContrast = (dx, dy, sx, sy) => {
+          let sumRing = 0, sumOuter = 0, cnt = 0;
+          for (let i = 0; i < centers.length; i++) {
+            const bx = pivotX + (centers[i].x - pivotX) * sx + dx;
+            const by = pivotY + (centers[i].y - pivotY) * sy + dy;
+            for (let a = 0; a < ringAngles; a++) {
+              const d = dirs[a];
+              sumRing += lumaAt(bx + d.ca * 16.0, by + d.sa * 16.0);
+              sumOuter += lumaAt(bx + d.ca * 21.0, by + d.sa * 21.0);
+              cnt++;
+            }
+          }
+          return (sumOuter - sumRing) / cnt;
+        };
+
+        let bestDx = 0, bestDy = 0, bestScore = -Infinity;
+        for (let dx = -24; dx <= 24; dx += 3) {
+          for (let dy = -24; dy <= 24; dy += 3) {
+            const sc = evalContrast(dx, dy, 1.0, 1.0);
+            if (sc > bestScore) { bestScore = sc; bestDx = dx; bestDy = dy; }
+          }
+        }
+
+        let fineDx = bestDx, fineDy = bestDy, fineSx = 1.0, fineSy = 1.0, fineBest = bestScore;
+        for (let sx = 0.96; sx <= 1.041; sx += 0.02) {
+          for (let sy = 0.96; sy <= 1.041; sy += 0.02) {
+            for (let dx = bestDx - 4; dx <= bestDx + 4; dx += 1) {
+              for (let dy = bestDy - 4; dy <= bestDy + 4; dy += 1) {
+                const sc = evalContrast(dx, dy, sx, sy);
+                if (sc > fineBest) { fineBest = sc; fineDx = dx; fineDy = dy; fineSx = sx; fineSy = sy; }
+              }
+            }
+          }
+        }
+
+        return centers.map((b) => ({
+          ...b,
+          x: pivotX + (b.x - pivotX) * fineSx + fineDx + calibDx,
+          y: pivotY + (b.y - pivotY) * fineSy + fineDy + calibDy
+        }));
+      };
+
+      const leftAligned = alignSide(buildBaseTableCenters('left'), 0.329 * WARP_W, 0.53 * WARP_H);
+      const rightAligned = alignSide(buildBaseTableCenters('right'), 0.812 * WARP_W, 0.50 * WARP_H);
+      const bubbles = Array.from({ length: TOTAL_QUESTIONS }, () => new Array(5));
+      for (const b of leftAligned) bubbles[b.q][b.opt] = b;
+      for (const b of rightAligned) bubbles[b.q][b.opt] = b;
+      return bubbles;
+    }
+
+    function gradeWarpedCard(warpedImgData, bubblesGrid, order, thresholdRatio = 0.34) {
+      const data = warpedImgData.data, W = warpedImgData.width, H = warpedImgData.height;
+      const innerR = Math.round(BUBBLE_R * 0.72), innerR2 = innerR * innerR;
+      const rawRows = [];
+
+      for (let q = 0; q < TOTAL_QUESTIONS; q++) {
+        const rowBubbles = bubblesGrid[q];
+        const fillRatios = [];
+
+        for (let c = 0; c < 5; c++) {
+          const cx = Math.round(rowBubbles[c].x), cyb = Math.round(rowBubbles[c].y);
+
+          // Branco local ao redor de cada bolinha individual (imune a faixas de toner e zebrado)
+          const bgSamples = [];
+          for (let sy = Math.max(0, cyb - 25); sy <= Math.min(H - 1, cyb + 25); sy += 3) {
+            for (let sx = Math.max(0, cx - 25); sx <= Math.min(W - 1, cx + 25); sx += 3) {
+              const d2 = (sx - cx) * (sx - cx) + (sy - cyb) * (sy - cyb);
+              if (d2 < 380 || d2 > 650) continue; // anel externo r ∈ [19.5, 25.5]
+              let nearOther = false;
+              for (let oc = 0; oc < 5; oc++) {
+                if (oc === c) continue;
+                const odx = sx - rowBubbles[oc].x, ody = sy - rowBubbles[oc].y;
+                if (odx * odx + ody * ody <= (BUBBLE_R + 3) * (BUBBLE_R + 3)) { nearOther = true; break; }
+              }
+              if (!nearOther) {
+                const i4 = (sy * W + sx) * 4;
+                bgSamples.push(inkLuma(data[i4], data[i4 + 1], data[i4 + 2]));
+              }
+            }
+          }
+          bgSamples.sort((a, b) => a - b);
+          const localWhite = bgSamples.length > 5 ? bgSamples[Math.floor(bgSamples.length * 0.90)] : 235;
+          const darkCut = localWhite - Math.max(32, localWhite * 0.24);
+
+          let totalPx = 0, darkPx = 0, darknessSum = 0;
+          for (let dy = -innerR; dy <= innerR; dy++) {
+            const py = cyb + dy;
+            if (py < 0 || py >= H) continue;
+            for (let dx = -innerR; dx <= innerR; dx++) {
+              if (dx * dx + dy * dy > innerR2) continue;
+              const px = cx + dx;
+              if (px < 0 || px >= W) continue;
+              const i4 = (py * W + px) * 4;
+              const ink = inkLuma(data[i4], data[i4 + 1], data[i4 + 2]);
+              totalPx++;
+              if (ink < darkCut) darkPx++;
+              darknessSum += Math.max(0, (localWhite - ink) / Math.max(80, localWhite));
+            }
+          }
+          const fracDark = totalPx > 0 ? darkPx / totalPx : 0;
+          const meanDark = totalPx > 0 ? darknessSum / totalPx : 0;
+          fillRatios.push(fracDark * 0.72 + meanDark * 0.28);
+        }
+
+        const sorted = fillRatios.slice().sort((a, b) => a - b);
+        const rowBaseline = sorted[1];
+        const markedIndices = [];
+        for (let c = 0; c < 5; c++) {
+          if (fillRatios[c] >= thresholdRatio && (fillRatios[c] - rowBaseline) >= 0.14) markedIndices.push(c);
+        }
+        rawRows.push({ q, fillRatios, rowBaseline, markedIndices, manualOverride: null });
+      }
+
+      return { rawRows, gradeResult: computeScoresFromRows(rawRows, order) };
+    }
+
+    function computeScoresFromRows(rawRows, order) {
+      let hits = 0, correctCount = 0, wrongCount = 0, blankCount = 0, doubleCount = 0, annulledCount = 0;
+      const items = rawRows.map((row, idx) => {
+        const keyLetter = order.answers[idx];
+        const isAnnulledByKey = Boolean(order.annulled[idx]);
+        const activeMarks = row.manualOverride !== null
+          ? (row.manualOverride === 'BLANK' ? [] : [LETTERS.indexOf(row.manualOverride)])
+          : row.markedIndices;
+
+        let studentChoice = null;
+        if (activeMarks.length === 1) studentChoice = LETTERS[activeMarks[0]];
+        else if (activeMarks.length > 1) studentChoice = activeMarks.map((i) => LETTERS[i]).join('+');
+
+        let status = 'BLANK';
+        if (isAnnulledByKey) {
+          status = 'ANNULLED';
+          hits++;
+          annulledCount++;
+        } else if (activeMarks.length === 0) {
+          status = 'BLANK';
+          blankCount++;
+        } else if (activeMarks.length === 1) {
+          if (!keyLetter) status = 'NO_KEY';
+          else if (studentChoice === keyLetter) { status = 'CORRECT'; hits++; correctCount++; }
+          else { status = 'WRONG'; wrongCount++; }
+        } else {
+          status = 'DOUBLE';
+          doubleCount++;
+        }
+
+        return { ...row, activeMarks, studentChoice, keyLetter, isAnnulledByKey, status };
+      });
+
+      const maxScore = Number(order.maxScore) || 10;
+      const score = (hits / TOTAL_QUESTIONS) * maxScore;
+      return { items, hits, maxScore, score, correctCount, wrongCount, blankCount, doubleCount, annulledCount };
+    }
+
+    // =========================================================================
+    // 5B. IDENTIFICAÇÃO AUTOMÁTICA (PDF TEXTO NATIVO + OCR TESSERACT.JS v5)
+    // =========================================================================
+    let ocrWorkerPromise = null;
+    let ocrOfflineNotified = false;
+
+    function normNoAccents(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function cleanOcrName(raw) {
+      let s = String(raw || '').toUpperCase();
+      s = s.replace(/NOME\s*COMPLETO(\s*DO\s*\(?A\)?\s*ESTUDANTE)?/gi, ' ');
+      s = s.replace(/[^A-ZÀ-ÖØ-Þ\s.'-]/g, ' ');
+      s = s.replace(/\s+/g, ' ').trim();
+      return s;
+    }
+
+    function cleanOcrTurma(raw) {
+      let s = String(raw || '').toUpperCase();
+      s = s.replace(/TURMA\s*:?/gi, ' ');
+      s = s.replace(/[^0-9A-Zº°\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+      // Normalizar "10 B" / "1° B" / "1o B" / "2I B" -> "1º B"
+      const m = s.match(/^([1-9])\s*[°ºO0I|L]?\s*([A-Z]{1,3})$/);
+      if (m) return `${m[1]}º ${m[2]}`;
+      return s;
+    }
+
+    function cleanOcrTurno(raw) {
+      let s = String(raw || '').toUpperCase();
+      s = s.replace(/TURNO\s*:?/gi, ' ');
+      s = s.replace(/[^0-9A-ZÀ-ÖØ-Þ\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+      const norm = normNoAccents(s);
+      if (norm.includes('INTEGRAL') && norm.includes('7')) return 'INTEGRAL 7H';
+      if (norm.includes('INTEGRAL')) return 'INTEGRAL';
+      if (norm.includes('MATUT')) return 'MATUTINO';
+      if (norm.includes('VESPER')) return 'VESPERTINO';
+      if (norm.includes('NOTUR')) return 'NOTURNO';
+      return s;
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      let prev = new Array(n + 1);
+      let curr = new Array(n + 1);
+      for (let j = 0; j <= n; j++) prev[j] = j;
+      for (let i = 1; i <= m; i++) {
+        curr[0] = i;
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+        }
+        [prev, curr] = [curr, prev];
+      }
+      return prev[n];
+    }
+
+    function matchAgainstRosters(ocrName, ocrTurma) {
+      const target = normNoAccents(ocrName);
+      if (target.length < 3) return null;
+
+      const normTurma = normNoAccents(ocrTurma);
+      const matchingClasses = normTurma
+        ? state.classes.filter((c) => normNoAccents(c.name) === normTurma)
+        : [];
+      const searchClasses = matchingClasses.length ? matchingClasses : state.classes;
+      let best = null;
+      let bestSim = 0;
+
+      for (const cls of searchClasses) {
+        for (const stName of cls.students) {
+          const cand = normNoAccents(stName);
+          if (!cand) continue;
+          const dist = levenshtein(target, cand);
+          const sim = 1 - dist / Math.max(target.length, cand.length);
+          if (sim > bestSim) {
+            bestSim = sim;
+            best = { studentName: stName, classObj: cls, sim };
+          }
+        }
+      }
+      return best && bestSim >= 0.78 ? best : null;
+    }
+
+    async function extractHeaderFromPdfPage(page) {
+      try {
+        const textContent = await page.getTextContent();
+        if (!textContent || !Array.isArray(textContent.items) || textContent.items.length === 0) {
+          return null;
+        }
+        const vp = page.getViewport({ scale: 1 });
+        const nomeParts = [], turmaParts = [], turnoParts = [];
+
+        for (const item of textContent.items) {
+          const str = (item.str || '').trim();
+          if (!str) continue;
+          const [vx, vy] = vp.convertToViewportPoint(item.transform[4], item.transform[5]);
+          const nx = vx / vp.width;
+          const ny = vy / vp.height;
+
+          if (ny >= 0.240 && ny <= 0.280 && nx >= 0.05 && nx <= 0.95) {
+            if (!/NOME COMPLETO/i.test(str)) nomeParts.push({ x: nx, str });
+          } else if (ny >= 0.280 && ny <= 0.318 && nx >= 0.12 && nx <= 0.37) {
+            if (!/^TURMA:?$/i.test(str)) turmaParts.push({ x: nx, str });
+          } else if (ny >= 0.280 && ny <= 0.318 && nx >= 0.42 && nx <= 0.67) {
+            if (!/^TURNO:?$/i.test(str)) turnoParts.push({ x: nx, str });
+          }
+        }
+
+        const joinSorted = (arr) => arr.sort((a, b) => a.x - b.x).map((p) => p.str).join(' ').replace(/\s+/g, ' ').trim();
+        const nome = cleanOcrName(joinSorted(nomeParts));
+        const turma = cleanOcrTurma(joinSorted(turmaParts));
+        const turno = cleanOcrTurno(joinSorted(turnoParts));
+
+        if (nome.length >= 3) {
+          return { nome, turma, turno, confidence: 100, source: 'pdf_text' };
+        }
+        return null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    /**
+     * Pré-processamento específico para xerox/scanner:
+     * 1) Limiarização de Otsu na luminância de tinta
+     * 2) Remoção de bordas da caixa
+     * 3) Remoção de riscos verticais contínuos do tambor da copiadora (preservando traços horizontais das letras)
+     * 4) Borda branca de respiro (+22px) para o Tesseract
+     */
+    function preprocessOcrCanvas(fieldCanvas) {
+      if (!fieldCanvas) return null;
+      const w = fieldCanvas.width, h = fieldCanvas.height;
+      const srcCtx = fieldCanvas.getContext('2d', { willReadFrequently: true });
+      const sdata = srcCtx.getImageData(0, 0, w, h).data;
+      const n = w * h;
+      const gray = new Uint8Array(n);
+      const hist = new Int32Array(256);
+
+      for (let i = 0, p = 0; i < n; i++, p += 4) {
+        const g = Math.max(0, Math.min(255, Math.round(inkLuma(sdata[p], sdata[p + 1], sdata[p + 2]))));
+        gray[i] = g;
+        hist[g]++;
+      }
+
+      // Otsu threshold limitado a [95, 195]
+      let sum = 0;
+      for (let t = 0; t < 256; t++) sum += t * hist[t];
+      let sumB = 0, wB = 0, varMax = 0, otsu = 155;
+      for (let t = 0; t < 256; t++) {
+        wB += hist[t];
+        if (wB === 0) continue;
+        const wF = n - wB;
+        if (wF === 0) break;
+        sumB += t * hist[t];
+        const mB = sumB / wB;
+        const mF = (sum - sumB) / wF;
+        const varBetween = wB * wF * (mB - mF) * (mB - mF);
+        if (varBetween > varMax) { varMax = varBetween; otsu = t; }
+      }
+      const thresh = Math.max(95, Math.min(195, otsu));
+
+      const bw = new Uint8Array(n); // 1 = preto, 0 = branco
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (x < 5 || x >= w - 5 || y < 5 || y >= h - 5) continue;
+          if (gray[y * w + x] < thresh) bw[y * w + x] = 1;
+        }
+      }
+
+      // Detectar colunas escuras contínuas (risco vertical de copiadora/scanner)
+      const colDarkCount = new Int32Array(w);
+      for (let x = 0; x < w; x++) {
+        let cnt = 0;
+        for (let y = 0; y < h; y++) if (bw[y * w + x]) cnt++;
+        colDarkCount[x] = cnt;
+      }
+
+      let x = 0;
+      while (x < w) {
+        if (colDarkCount[x] >= h * 0.78) {
+          let runEnd = x;
+          while (runEnd + 1 < w && colDarkCount[runEnd + 1] >= h * 0.78) runEnd++;
+          const runW = runEnd - x + 1;
+          if (runW <= 10) {
+            for (let y = 0; y < h; y++) {
+              const leftDark = x > 1 && (bw[y * w + (x - 1)] || bw[y * w + (x - 2)]);
+              const rightDark = runEnd < w - 2 && (bw[y * w + (runEnd + 1)] || bw[y * w + (runEnd + 2)]);
+              if (!(leftDark && rightDark)) {
+                for (let rx = x; rx <= runEnd; rx++) bw[y * w + rx] = 0;
+              }
+            }
+          }
+          x = runEnd + 1;
+        } else {
+          x++;
+        }
+      }
+
+      // Remover linhas horizontais de borda que ocupem >= 85% da largura
+      for (let y = 0; y < h; y++) {
+        let rCnt = 0;
+        for (let cx = 0; cx < w; cx++) if (bw[y * w + cx]) rCnt++;
+        if (rCnt >= w * 0.85) {
+          for (let cx = 0; cx < w; cx++) bw[y * w + cx] = 0;
+        }
+      }
+
+      const pad = 22;
+      const out = document.createElement('canvas');
+      out.width = w + pad * 2;
+      out.height = h + pad * 2;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, out.width, out.height);
+      const outImg = octx.getImageData(pad, pad, w, h);
+      const od = outImg.data;
+      for (let i = 0, p = 0; i < n; i++, p += 4) {
+        const v = bw[i] ? 0 : 255;
+        od[p] = v; od[p + 1] = v; od[p + 2] = v; od[p + 3] = 255;
+      }
+      octx.putImageData(outImg, pad, pad);
+      return out;
+    }
+
+    async function getOcrWorker() {
+      if (!window.Tesseract) {
+        if (!ocrOfflineNotified) {
+          ocrOfflineNotified = true;
+          showToast('OCR offline indisponível (Tesseract.js não carregou). Usando modo de lista/ordem.');
+        }
+        return null;
+      }
+      if (!ocrWorkerPromise) {
+        ocrWorkerPromise = (async () => {
+          const worker = await Tesseract.createWorker('por', 1, { workerBlobURL: true });
+          await worker.setParameters({ tessedit_pageseg_mode: '7' });
+          return worker;
+        })().catch((err) => {
+          console.warn('Falha ao iniciar OCR Tesseract:', err);
+          ocrWorkerPromise = null;
+          return null;
+        });
+      }
+      return ocrWorkerPromise;
+    }
+
+    async function runOcrOnFieldCrops(fieldCrops) {
+      if (!fieldCrops || !fieldCrops.nomeCanvas) return null;
+      const worker = await getOcrWorker();
+      if (!worker) return null;
+
+      try {
+        const prepNome = preprocessOcrCanvas(fieldCrops.nomeCanvas);
+        const prepTurma = preprocessOcrCanvas(fieldCrops.turmaCanvas);
+        const prepTurno = preprocessOcrCanvas(fieldCrops.turnoCanvas);
+
+        const rNome = prepNome ? await worker.recognize(prepNome) : null;
+        const rTurma = prepTurma ? await worker.recognize(prepTurma) : null;
+        const rTurno = prepTurno ? await worker.recognize(prepTurno) : null;
+
+        const nome = cleanOcrName(rNome?.data?.text || '');
+        const turma = cleanOcrTurma(rTurma?.data?.text || '');
+        const turno = cleanOcrTurno(rTurno?.data?.text || '');
+        const confNome = Math.round(rNome?.data?.confidence || 0);
+        const confTurma = Math.round(rTurma?.data?.confidence || 0);
+        const confidence = rTurma ? Math.round(confNome * 0.78 + confTurma * 0.22) : confNome;
+
+        return { nome, turma, turno, confidence, source: 'ocr' };
+      } catch (err) {
+        console.warn('Erro durante OCR:', err);
+        return null;
+      }
+    }
+
+    // =========================================================================
+    // 6. GERADOR DE CARTÃO SIMULADO CIEC (LAYOUT PADRONIZADO + RISCO DE XEROX)
+    // =========================================================================
+    function generateSimulatedCardCanvas(order, studentName = 'MARINA VASCONCELOS LEITE', turmaLabel = '2º B', turnoLabel = 'INTEGRAL 7H', variantIdx = 0) {
+      const PW = 1240, PH = 1754;
+      const card = document.createElement('canvas');
+      card.width = PW;
+      card.height = PH;
+      const ctx = card.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, PW, PH);
+      ctx.fillStyle = '#1b365d';
+      ctx.fillRect(45, 45, 760, 14);
+      ctx.fillStyle = '#c8102e';
+      ctx.fillRect(830, 45, 365, 14);
+
+      ctx.fillStyle = '#1b365d';
+      ctx.font = 'bold 28px Segoe UI, Arial';
+      ctx.fillText('CENTRO INTEGRADO DE EDUCAÇÃO DO CONDE', 180, 115);
+      ctx.fillStyle = '#c8102e';
+      ctx.font = 'bold 18px Segoe UI, Arial';
+      ctx.fillText('REDE ESTADUAL DE ENSINO • CONDE – BAHIA', 180, 82);
+
+      ctx.fillStyle = '#1b365d';
+      ctx.font = 'bold 34px Segoe UI, Arial';
+      ctx.fillText('CARTÃO-RESPOSTA', 75, 290);
+
+      const tlX = 84, tlY = 654, rectW = 1072, rectH = 715, sqSize = 30;
+
+      // Bloco padronizado de cabeçalho alinhado às coordenadas oficiais relativas ao retângulo
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(tlX - 10, tlY + (-0.365 * rectH), rectW + 20, 0.225 * rectH);
+      ctx.strokeRect(tlX - 10, tlY + (-0.365 * rectH), rectW + 20, 0.225 * rectH);
+
+      ctx.fillStyle = '#1b365d';
+      ctx.font = 'bold 15px Segoe UI, Arial';
+      ctx.fillText('NOME COMPLETO DO(A) ESTUDANTE', tlX + 0.015 * rectW, tlY + (-0.328 * rectH));
+
+      // Caixa NOME (u: 0.012..0.982, v: -0.311..-0.252)
+      const nx = tlX + 0.012 * rectW, ny = tlY + (-0.311 * rectH), nw = 0.970 * rectW, nh = 0.059 * rectH;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(nx, ny, nw, nh);
+      ctx.strokeRect(nx, ny, nw, nh);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 24px Arial, sans-serif';
+      ctx.fillText(String(studentName).toUpperCase(), nx + 14, ny + 31);
+
+      // Caixa TURMA (u: 0.088..0.330, v: -0.217..-0.159)
+      ctx.fillStyle = '#1b365d';
+      ctx.font = 'bold 15px Segoe UI, Arial';
+      ctx.fillText('TURMA:', tlX + 0.012 * rectW, tlY + (-0.181 * rectH));
+      const tx = tlX + 0.088 * rectW, ty = tlY + (-0.217 * rectH), tw = 0.242 * rectW, th = 0.058 * rectH;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(tx, ty, tw, th);
+      ctx.strokeRect(tx, ty, tw, th);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 22px Arial, sans-serif';
+      ctx.fillText(String(turmaLabel).toUpperCase(), tx + 12, ty + 29);
+
+      // Caixa TURNO (u: 0.434..0.667, v: -0.217..-0.159)
+      ctx.fillStyle = '#1b365d';
+      ctx.font = 'bold 15px Segoe UI, Arial';
+      ctx.fillText('TURNO:', tlX + 0.365 * rectW, tlY + (-0.181 * rectH));
+      const ux = tlX + 0.434 * rectW, uy = ty, uw = 0.233 * rectW, uh = th;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ux, uy, uw, uh);
+      ctx.strokeRect(ux, uy, uw, uh);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 22px Arial, sans-serif';
+      ctx.fillText(String(turnoLabel).toUpperCase(), ux + 12, uy + 29);
+
+      // 4 quadrados pretos de leitura
+      ctx.fillStyle = '#0a0a0a';
+      ctx.fillRect(tlX - sqSize / 2, tlY - sqSize / 2, sqSize, sqSize);
+      ctx.fillRect(tlX + rectW - sqSize / 2, tlY - sqSize / 2, sqSize, sqSize);
+      ctx.fillRect(tlX - sqSize / 2, tlY + rectH - sqSize / 2, sqSize, sqSize);
+      ctx.fillRect(tlX + rectW - sqSize / 2, tlY + rectH - sqSize / 2, sqSize, sqSize);
+
+      const drawTableFrame = (u0, u1, rows) => {
+        const x = tlX + u0 * rectW, w = (u1 - u0) * rectW;
+        const y = tlY + 0.036 * rectH, h = (0.095 + rows * ROW_DV + 0.015) * rectH;
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.8;
+        ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = '#1b365d';
+        ctx.fillRect(x, y, w, 0.080 * rectH);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 17px Segoe UI, Arial';
+        ctx.fillText('QUESTÃO', x + 16, y + 36);
+        const colsU = u0 < 0.4 ? LEFT_COLS_U : RIGHT_COLS_U;
+        LETTERS.forEach((lt, idx) => ctx.fillText(lt, tlX + colsU[idx] * rectW - 6, y + 36));
+      };
+      drawTableFrame(0.036, 0.484, 13);
+      drawTableFrame(0.520, 0.968, 12);
+
+      // Gerar variações realistas de acertos/erros/brancos/duplas
+      const groundTruth = [];
+      for (let q = 0; q < TOTAL_QUESTIONS; q++) {
+        const keyIdx = LETTERS.indexOf(order.answers[q] || 'A');
+        if (variantIdx === 0 && q === 6) groundTruth.push([]);
+        else if (variantIdx === 0 && q === 14) groundTruth.push([0, 2]);
+        else if ((q + variantIdx * 3) % (6 + variantIdx) === 4) groundTruth.push([(keyIdx + 1) % 5]);
+        else if (variantIdx === 2 && (q === 3 || q === 18)) groundTruth.push([]);
+        else if (variantIdx === 4 && q % 4 === 1) groundTruth.push([(keyIdx + 2) % 5]);
+        else groundTruth.push([keyIdx]);
+      }
+
+      const drawRow = (q, rowIdx, colsU) => {
+        const cy = tlY + (ROW_V0 + rowIdx * ROW_DV) * rectH;
+        const numX = tlX + (colsU === LEFT_COLS_U ? 0.075 : 0.558) * rectW;
+        ctx.fillStyle = '#1e293b'; ctx.font = 'bold 18px Segoe UI, Arial';
+        ctx.fillText(String(q + 1).padStart(2, '0'), numX, cy + 6);
+        const marks = groundTruth[q];
+        for (let c = 0; c < 5; c++) {
+          const cx = tlX + colsU[c] * rectW, r = 15;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.strokeStyle = '#1b365d'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#475569'; ctx.font = 'bold 12px Segoe UI, Arial';
+          ctx.fillText(LETTERS[c], cx - 4.5, cy + 4.5);
+          if (marks.includes(c)) {
+            ctx.beginPath(); ctx.arc(cx, cy, r - 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#10214f'; ctx.fill();
+          }
+        }
+      };
+      for (let r = 0; r < 13; r++) drawRow(r, r, LEFT_COLS_U);
+      for (let r = 0; r < 12; r++) drawRow(13 + r, r, RIGHT_COLS_U);
+
+      // Simular risco vertical de tambor de copiadora na variante 0 para testar remoção
+      if (variantIdx === 0) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(218, 20, 3, PH - 40);
+      }
+
+      const out = document.createElement('canvas');
+      out.width = PW; out.height = PH;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#e2e8f0';
+      octx.fillRect(0, 0, PW, PH);
+      octx.save();
+      octx.translate(PW / 2, PH / 2);
+      const angleDeg = 1.2 + (variantIdx % 3) * 0.7;
+      octx.rotate((angleDeg * Math.PI) / 180);
+      octx.drawImage(card, -PW / 2, -PH / 2);
+      octx.restore();
+      return out;
+    }
+
+    // =========================================================================
+    // 7. PROCESSAMENTO E GESTÃO DA FILA DO LOTE
+    // =========================================================================
+    function getNextRosterAssignment() {
+      const cls = getActiveClass();
+      if (state.prefs.batchMode !== 'roster_order' || !cls || cls.students.length === 0) {
+        return null;
+      }
+      const classResultsCount = state.results.filter((r) => r.classId === cls.id).length;
+      const idx = (Math.max(1, Number(state.prefs.startIndex) || 1) - 1) + classResultsCount;
+      if (idx < cls.students.length) {
+        return { index: idx + 1, name: cls.students[idx], className: cls.name, classId: cls.id };
+      }
+      return null;
+    }
+
+    function updateNextStudentBanner() {
+      const cls = getActiveClass();
+      const seq = nextBatchSeq();
+      if (state.prefs.batchMode === 'ocr_auto') {
+        $('nextStudentLabel').innerHTML = `Modo automático: <strong>Lendo Nome, Turma e Turno impressos</strong> (Próxima: #${String(seq).padStart(2, '0')})`;
+        $('headerQueueHint').textContent = `Leitura automática (OCR / PDF) • Próxima: #${String(seq).padStart(2, '0')}`;
+      } else {
+        const next = getNextRosterAssignment();
+        if (next) {
+          $('nextStudentLabel').innerHTML = `Próximo da fila (${cls.name}): <strong>#${String(next.index).padStart(2, '0')} — ${escapeHtml(next.name)}</strong>`;
+          $('headerQueueHint').textContent = `Próximo da lista: #${String(next.index).padStart(2, '0')} ${next.name}`;
+        } else {
+          $('nextStudentLabel').innerHTML = `Próxima leitura: <strong>Prova #${String(seq).padStart(2, '0')}</strong> (${escapeHtml(cls.name)})`;
+          $('headerQueueHint').textContent = `Modo ordem de leitura • Próxima: #${String(seq).padStart(2, '0')}`;
+        }
+      }
+      $('btnUndoLastScan').disabled = state.results.length === 0;
+    }
+
+    function createSmallThumb(warpedCanvas) {
+      if (!warpedCanvas) return null;
+      const t = document.createElement('canvas');
+      t.width = 360; t.height = 240;
+      t.getContext('2d').drawImage(warpedCanvas, 0, 0, 360, 240);
+      return t.toDataURL('image/jpeg', 0.72);
+    }
+
+    function cacheCanvasesForResult(resultId, sourceCanvas, warpedCanvas, detectedAuto) {
+      inMemoryCanvases.set(resultId, {
+        sourceCanvas: (!detectedAuto || inMemoryCanvases.size < 25) ? sourceCanvas : null,
+        warpedCanvas
+      });
+      // Limitar sourceCanvas pesadas em memória para lotes muito grandes (100+ provas)
+      if (inMemoryCanvases.size > 30) {
+        for (const [k, v] of inMemoryCanvases.entries()) {
+          if (k !== resultId && k !== state.currentResultId && v.sourceCanvas) {
+            const rec = state.results.find((r) => r.id === k);
+            if (rec && rec.detectedAuto) v.sourceCanvas = null;
+          }
+        }
+      }
+    }
+
+    async function processAndAddExam(srcCanvas, options = {}) {
+      const order = getActiveOrder();
+      const cls = getActiveClass();
+      const seq = nextBatchSeq();
+      const assigned = options.forceName ? null : getNextRosterAssignment();
+
+      let studentName = options.forceName || (assigned ? assigned.name : `Prova #${String(seq).padStart(2, '0')}`);
+      let studentClass = options.forceClass || cls.name;
+      let studentShift = options.forceShift || cls.shift || '';
+      let resolvedClassId = cls.id;
+      const originLabel = options.originLabel || `Prova #${seq}`;
+
+      const detected = options.explicitCorners
+        ? { ...options.explicitCorners, confidence: 1 }
+        : detectFiducials(srcCanvas);
+
+      let warpedCanvas = null;
+      let headerCropDataUrl = null;
+      let fieldCrops = null;
+      let bubblesGrid = null;
+      let rawRows = null;
+      let gradeResult = null;
+
+      if (detected) {
+        const warped = warpCard(srcCanvas, detected);
+        warpedCanvas = warped.warpedCanvas;
+        headerCropDataUrl = warped.headerCropDataUrl;
+        fieldCrops = warped.fieldCrops;
+
+        const wImgData = warpedCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, WARP_W, WARP_H);
+        bubblesGrid = refineGridAlignment(wImgData, state.prefs.autoSnap, state.prefs.calibDx, state.prefs.calibDy);
+        const graded = gradeWarpedCard(wImgData, bubblesGrid, order, state.prefs.thresholdPct / 100);
+        rawRows = graded.rawRows;
+        gradeResult = graded.gradeResult;
+      }
+
+      // Identificação automática de Nome, Turma e Turno (Nível 1: PDF texto / Nível 2: OCR)
+      let ocrConfidence = null;
+      let ocrSource = null;
+      let ocrMatchedRoster = false;
+      let needsOcrReview = false;
+
+      if (!options.forceName && state.prefs.batchMode === 'ocr_auto') {
+        let headerInfo = options.pdfHeader || null;
+        if (!headerInfo && fieldCrops) {
+          if (typeof options.onOcrStart === 'function') options.onOcrStart();
+          headerInfo = await runOcrOnFieldCrops(fieldCrops);
+        }
+
+        if (headerInfo) {
+          ocrConfidence = headerInfo.confidence;
+          ocrSource = headerInfo.source;
+
+          if (headerInfo.turma) studentClass = headerInfo.turma;
+          if (headerInfo.turno) studentShift = headerInfo.turno;
+
+          const rosterMatch = matchAgainstRosters(headerInfo.nome, headerInfo.turma);
+          if (rosterMatch) {
+            studentName = rosterMatch.studentName;
+            studentClass = rosterMatch.classObj.name;
+            studentShift = headerInfo.turno || rosterMatch.classObj.shift || studentShift;
+            resolvedClassId = rosterMatch.classObj.id;
+            ocrMatchedRoster = true;
+          } else {
+            if (headerInfo.nome && headerInfo.nome.length >= 3) {
+              studentName = headerInfo.nome;
+            }
+            const exactCls = state.classes.find((c) => normNoAccents(c.name) === normNoAccents(studentClass));
+            if (exactCls) resolvedClassId = exactCls.id;
+          }
+
+          needsOcrReview = !headerInfo.nome || headerInfo.nome.length < 3 || (!ocrMatchedRoster && ocrConfidence < 70);
+        } else {
+          needsOcrReview = true;
+        }
+      }
+
+      const resultId = options.existingResultId || uid('res');
+      const existingIdx = state.results.findIndex((r) => r.id === resultId);
+      const prev = existingIdx >= 0 ? state.results[existingIdx] : null;
+
+      const record = {
+        id: resultId,
+        batchSeq: prev ? prev.batchSeq : seq,
+        timestamp: new Date().toISOString(),
+        studentName: prev && !options.forceName && state.prefs.batchMode !== 'ocr_auto' ? prev.studentName : studentName,
+        studentClass: prev && !options.forceClass && state.prefs.batchMode !== 'ocr_auto' ? prev.studentClass : studentClass,
+        studentShift: prev && !options.forceShift && state.prefs.batchMode !== 'ocr_auto' ? prev.studentShift : studentShift,
+        classId: prev ? prev.classId : resolvedClassId,
+        originLabel,
+        orderId: order.id,
+        orderName: order.name,
+        detectedAuto: Boolean(detected),
+        ocrConfidence,
+        ocrSource,
+        ocrMatchedRoster,
+        needsOcrReview,
+        corners: detected || {
+          tl: { x: srcCanvas.width * 0.08, y: srcCanvas.height * 0.35 },
+          tr: { x: srcCanvas.width * 0.92, y: srcCanvas.height * 0.35 },
+          bl: { x: srcCanvas.width * 0.08, y: srcCanvas.height * 0.78 },
+          br: { x: srcCanvas.width * 0.92, y: srcCanvas.height * 0.78 }
+        },
+        bubblesGrid,
+        rawRows,
+        hits: gradeResult ? gradeResult.hits : 0,
+        score: gradeResult ? gradeResult.score : 0,
+        maxScore: gradeResult ? gradeResult.maxScore : (Number(order.maxScore) || 10),
+        correctCount: gradeResult ? gradeResult.correctCount : 0,
+        wrongCount: gradeResult ? gradeResult.wrongCount : 0,
+        blankCount: gradeResult ? gradeResult.blankCount : 0,
+        doubleCount: gradeResult ? gradeResult.doubleCount : 0,
+        annulledCount: gradeResult ? gradeResult.annulledCount : 0,
+        itemsSummary: gradeResult ? gradeResult.items.map((it) => ({
+          q: it.q, choice: it.studentChoice, key: it.keyLetter, status: it.status
+        })) : [],
+        headerCropDataUrl,
+        warpedThumbDataUrl: createSmallThumb(warpedCanvas)
+      };
+
+      cacheCanvasesForResult(resultId, srcCanvas, warpedCanvas, Boolean(detected));
+
+      if (existingIdx >= 0) {
+        state.results[existingIdx] = record;
+      } else {
+        state.results.push(record); // Mantém ordem exata de escaneamento
+      }
+
+      if (options.showInInspector !== false) {
+        state.currentResultId = resultId;
+        state.manualCornerMode = false;
+      }
+
+      return record;
+    }
+
+    function getCurrentResult() {
+      return state.results.find((r) => r.id === state.currentResultId) || null;
+    }
+
+    function renderBatchQueue() {
+      const card = $('batchQueueCard');
+      if (state.results.length === 0) {
+        card.style.display = 'none';
+        $('batchQueueBadge').textContent = '0';
+        return;
+      }
+      card.style.display = 'block';
+      $('batchQueueBadge').textContent = state.results.length;
+      $('queueCountLbl').textContent = state.results.length;
+
+      const sorted = state.results.slice().sort((a, b) => (a.batchSeq || 0) - (b.batchSeq || 0));
+      const filtered = sorted.filter((r) => {
+        if (state.queueFilter === 'attention') return !r.detectedAuto || r.needsOcrReview || r.doubleCount > 0 || r.blankCount > 0;
+        if (state.queueFilter === 'unnamed') return /^Prova #\d+$/i.test((r.studentName || '').trim());
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        $('batchQueueStrip').innerHTML = '<span style="font-size:0.82rem; color:var(--text-muted); padding:6px;">Nenhuma prova neste filtro.</span>';
+        return;
+      }
+
+      $('batchQueueStrip').innerHTML = filtered.map((r) => {
+        const dotCls = !r.detectedAuto ? 'err' : (r.needsOcrReview || r.doubleCount > 0 || r.blankCount > 0) ? 'warn' : 'ok';
+        const isAct = r.id === state.currentResultId;
+        const scoreTxt = r.detectedAuto ? fmtScore(r.score) : 'Revisar';
+        return `
+          <button type="button" class="queue-chip ${isAct ? 'active' : ''}" data-queue-id="${r.id}">
+            <span class="q-dot ${dotCls}"></span>
+            <strong>#${String(r.batchSeq || 1).padStart(2, '0')}</strong>
+            <span>${escapeHtml(r.studentName)}</span>
+            <span style="opacity:0.8;">(${scoreTxt})</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderInspection() {
+      const rec = getCurrentResult();
+      if (!rec) {
+        $('inspectionCard').style.display = 'none';
+        return;
+      }
+      $('inspectionCard').style.display = 'block';
+      $('inspectSeqBadge').textContent = `Prova #${String(rec.batchSeq || 1).padStart(2, '0')} (${rec.originLabel || ''})`;
+
+      const mem = inMemoryCanvases.get(rec.id) || {};
+      const canvas = $('inspectCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const order = state.orders.find((o) => o.id === rec.orderId) || getActiveOrder();
+
+      if (state.manualCornerMode) {
+        if (mem.sourceCanvas) {
+          canvas.width = mem.sourceCanvas.width;
+          canvas.height = mem.sourceCanvas.height;
+          ctx.drawImage(mem.sourceCanvas, 0, 0);
+          renderManualCornersSvg(mem.sourceCanvas);
+          $('manualCornersSvg').style.display = 'block';
+          $('btnApplyManualCorners').style.display = 'inline-flex';
+          $('btnCancelManualCorners').style.display = 'inline-flex';
+          $('btnToggleManualCorners').style.display = 'none';
+        } else {
+          state.manualCornerMode = false;
+          showToast('Imagem original indisponível na memória após recarregar a página. Reescaneie para ajustar cantos.');
+        }
+      }
+
+      if (!state.manualCornerMode) {
+        $('manualCornersSvg').style.display = 'none';
+        $('btnApplyManualCorners').style.display = 'none';
+        $('btnCancelManualCorners').style.display = 'none';
+        $('btnToggleManualCorners').style.display = mem.sourceCanvas ? 'inline-flex' : 'none';
+
+        const drawOverlay = (baseDrawable) => {
+          canvas.width = WARP_W;
+          canvas.height = WARP_H;
+          ctx.drawImage(baseDrawable, 0, 0, WARP_W, WARP_H);
+
+          if (!rec.bubblesGrid || !rec.itemsSummary) return;
+          const items = rec.rawRows
+            ? computeScoresFromRows(rec.rawRows, order).items
+            : rec.itemsSummary;
+
+          for (let q = 0; q < TOTAL_QUESTIONS; q++) {
+            const it = items[q];
+            const rowB = rec.bubblesGrid[q];
+            if (!it || !rowB) continue;
+            const keyIdx = (it.keyLetter || it.key) ? LETTERS.indexOf(it.keyLetter || it.key) : -1;
+            const activeMarks = it.activeMarks || (it.choice ? it.choice.split('+').map((l) => LETTERS.indexOf(l)).filter((i) => i >= 0) : []);
+
+            if (keyIdx >= 0 && it.status !== 'CORRECT' && it.status !== 'ANNULLED') {
+              const kb = rowB[keyIdx];
+              ctx.save();
+              ctx.beginPath(); ctx.arc(kb.x, kb.y, BUBBLE_R + 4, 0, Math.PI * 2);
+              ctx.setLineDash([5, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 3; ctx.stroke();
+              ctx.restore();
+            }
+
+            for (const c of activeMarks) {
+              const b = rowB[c];
+              let color = '#10b981';
+              if (it.status === 'WRONG') color = '#ef4444';
+              else if (it.status === 'DOUBLE' || it.status === 'NO_KEY' || it.status === 'ANNULLED') color = '#f59e0b';
+              ctx.save();
+              ctx.beginPath(); ctx.arc(b.x, b.y, BUBBLE_R + 2, 0, Math.PI * 2);
+              ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke();
+              ctx.fillStyle = color + '30'; ctx.fill();
+              ctx.restore();
+            }
+
+            if (it.status === 'BLANK') {
+              ctx.fillStyle = '#f59e0b';
+              ctx.beginPath(); ctx.arc(rowB[0].x - 42, rowB[0].y, 5, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        };
+
+        if (mem.warpedCanvas) {
+          drawOverlay(mem.warpedCanvas);
+        } else if (rec.warpedThumbDataUrl) {
+          const img = new Image();
+          img.onload = () => drawOverlay(img);
+          img.src = rec.warpedThumbDataUrl;
+        } else if (mem.sourceCanvas) {
+          canvas.width = mem.sourceCanvas.width;
+          canvas.height = mem.sourceCanvas.height;
+          ctx.drawImage(mem.sourceCanvas, 0, 0);
+        }
+      }
+
+      if (rec.headerCropDataUrl) {
+        $('headerCropBox').style.display = 'block';
+        $('headerCropImg').src = rec.headerCropDataUrl;
+      } else {
+        $('headerCropBox').style.display = 'none';
+      }
+
+      if (!rec.detectedAuto) {
+        $('detectionAlert').style.display = 'block';
+        $('detectionAlert').className = 'alert alert-err';
+        $('detectionAlert').innerHTML = 'Os 4 quadrados pretos não foram localizados automaticamente nesta folha. Clique em <strong>Ajustar 4 Cantos</strong> para marcar manualmente.';
+      } else {
+        $('detectionAlert').style.display = 'none';
+      }
+
+      $('inputStudentName').value = rec.studentName || '';
+      $('inputStudentClass').value = rec.studentClass || '';
+      $('inputStudentShift').value = rec.studentShift || '';
+
+      if (rec.ocrSource === 'pdf_text') {
+        $('inspectOcrBadge').innerHTML = '<span class="badge badge-ok">PDF Texto 100%</span>';
+      } else if (rec.ocrSource === 'ocr') {
+        if (rec.ocrMatchedRoster) {
+          $('inspectOcrBadge').innerHTML = `<span class="badge badge-ok">OCR ${rec.ocrConfidence}% • Lista ✓</span>`;
+        } else if (rec.needsOcrReview) {
+          $('inspectOcrBadge').innerHTML = `<span class="badge badge-warn">OCR ${rec.ocrConfidence || 0}% — Revisar</span>`;
+        } else {
+          $('inspectOcrBadge').innerHTML = `<span class="badge badge-info">OCR ${rec.ocrConfidence}% ✓</span>`;
+        }
+      } else {
+        $('inspectOcrBadge').innerHTML = '';
+      }
+
+      // Navegação anterior/próxima
+      const sorted = state.results.slice().sort((a, b) => (a.batchSeq || 0) - (b.batchSeq || 0));
+      const pos = sorted.findIndex((r) => r.id === rec.id);
+      $('btnPrevExam').disabled = pos <= 0;
+      $('btnNextExam').disabled = pos < 0 || pos >= sorted.length - 1;
+
+      if (rec.detectedAuto) {
+        $('inspectScore').textContent = fmtScore(rec.score);
+        $('inspectHits').textContent = `${rec.hits}/${TOTAL_QUESTIONS} acertos (máx. ${fmtScore(rec.maxScore)})`;
+        $('inspectBreakdown').innerHTML = `
+          <span class="badge badge-ok">${rec.correctCount} acertos</span>
+          <span class="badge badge-err">${rec.wrongCount} erros</span><br/>
+          <span class="badge badge-warn">${rec.blankCount} branco • ${rec.doubleCount} dupla</span>
+        `;
+
+        const canEditBubbles = Boolean(rec.rawRows);
+        const listItems = rec.rawRows
+          ? computeScoresFromRows(rec.rawRows, order).items
+          : rec.itemsSummary;
+
+        $('inspectDetailList').innerHTML = listItems.map((it) => {
+          const keyLt = it.keyLetter || it.key || '-';
+          let badgeCls = 'badge-warn', badgeText = 'Em branco';
+          if (it.status === 'CORRECT') { badgeCls = 'badge-ok'; badgeText = 'Acerto'; }
+          else if (it.status === 'WRONG') { badgeCls = 'badge-err'; badgeText = `Erro (Gab: ${keyLt})`; }
+          else if (it.status === 'DOUBLE') { badgeCls = 'badge-warn'; badgeText = 'Dupla marcação'; }
+          else if (it.status === 'ANNULLED') { badgeCls = 'badge-info'; badgeText = 'Anulada (+1)'; }
+          else if (it.status === 'NO_KEY') { badgeCls = 'badge-info'; badgeText = 'Sem gabarito'; }
+
+          const activeMarks = it.activeMarks || (it.choice ? it.choice.split('+').map((l) => LETTERS.indexOf(l)) : []);
+          const btns = LETTERS.map((lt, cIdx) => {
+            const isMarked = activeMarks.includes(cIdx);
+            const isKey = keyLt === lt;
+            return `<button type="button" class="mini-opt ${isMarked ? 'marked' : ''} ${isKey ? 'key' : ''}" data-q="${it.q}" data-opt="${lt}" ${canEditBubbles ? '' : 'disabled'}>${lt}</button>`;
+          }).join('');
+
+          return `
+            <div class="detail-item">
+              <strong style="min-width:34px; color:var(--navy);">Q${String(it.q + 1).padStart(2, '0')}</strong>
+              <div class="mini-opt-group">${btns}</div>
+              <span class="badge ${badgeCls}">${badgeText}</span>
+            </div>
+          `;
+        }).join('');
+      } else {
+        $('inspectScore').textContent = '—';
+        $('inspectHits').textContent = 'Aguardando marcação dos 4 cantos';
+        $('inspectBreakdown').innerHTML = '';
+        $('inspectDetailList').innerHTML = '';
+      }
+    }
+
+    function toggleBubbleOverride(qIdx, letter) {
+      const rec = getCurrentResult();
+      if (!rec || !rec.rawRows) return;
+      const order = state.orders.find((o) => o.id === rec.orderId) || getActiveOrder();
+      const gradedBefore = computeScoresFromRows(rec.rawRows, order);
+      const row = gradedBefore.items[qIdx];
+      const currentSingle = row.activeMarks.length === 1 ? LETTERS[row.activeMarks[0]] : null;
+      rec.rawRows[qIdx].manualOverride = currentSingle === letter ? 'BLANK' : letter;
+
+      const updated = computeScoresFromRows(rec.rawRows, order);
+      rec.hits = updated.hits;
+      rec.score = updated.score;
+      rec.correctCount = updated.correctCount;
+      rec.wrongCount = updated.wrongCount;
+      rec.blankCount = updated.blankCount;
+      rec.doubleCount = updated.doubleCount;
+      rec.annulledCount = updated.annulledCount;
+      rec.itemsSummary = updated.items.map((it) => ({
+        q: it.q, choice: it.studentChoice, key: it.keyLetter, status: it.status
+      }));
+
+      saveState();
+      renderBatchQueue();
+      renderInspection();
+      renderRosterUI();
+      renderResults();
+    }
+
+    function renderManualCornersSvg(srcCanvas) {
+      if (!state.manualCorners) return;
+      const svg = $('manualCornersSvg');
+      const sw = srcCanvas.width, sh = srcCanvas.height;
+      svg.setAttribute('viewBox', `0 0 ${sw} ${sh}`);
+      const c = state.manualCorners;
+      const rH = Math.max(14, Math.round(Math.min(sw, sh) * 0.022));
+      const stW = Math.max(3, Math.round(Math.min(sw, sh) * 0.004));
+      svg.innerHTML = `
+        <polygon points="${c.tl.x},${c.tl.y} ${c.tr.x},${c.tr.y} ${c.br.x},${c.br.y} ${c.bl.x},${c.bl.y}"
+          fill="rgba(16, 185, 129, 0.14)" stroke="#10b981" stroke-width="${stW}" />
+        ${['tl', 'tr', 'br', 'bl'].map((k) => `
+          <g class="corner-handle" data-corner="${k}" style="cursor:grab;">
+            <circle cx="${c[k].x}" cy="${c[k].y}" r="${rH}" fill="#c8102e" stroke="#ffffff" stroke-width="${stW}" />
+            <text x="${c[k].x}" y="${c[k].y + rH * 0.35}" text-anchor="middle" fill="#ffffff" font-size="${Math.round(rH * 0.85)}" font-weight="bold">${k.toUpperCase()}</text>
+          </g>
+        `).join('')}
+      `;
+    }
+
+    function initManualCornerDragging() {
+      const svg = $('manualCornersSvg');
+      let draggingKey = null;
+      const toSvg = (evt) => {
+        const rec = getCurrentResult();
+        const mem = rec ? inMemoryCanvases.get(rec.id) : null;
+        if (!mem || !mem.sourceCanvas) return { x: 0, y: 0 };
+        const rect = svg.getBoundingClientRect();
+        const cx = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const cy = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return {
+          x: Math.max(0, Math.min(mem.sourceCanvas.width, ((cx - rect.left) / rect.width) * mem.sourceCanvas.width)),
+          y: Math.max(0, Math.min(mem.sourceCanvas.height, ((cy - rect.top) / rect.height) * mem.sourceCanvas.height))
+        };
+      };
+      svg.addEventListener('pointerdown', (e) => {
+        const h = e.target.closest('.corner-handle');
+        if (!h) return;
+        draggingKey = h.dataset.corner;
+        svg.setPointerCapture(e.pointerId);
+      });
+      svg.addEventListener('pointermove', (e) => {
+        if (!draggingKey || !state.manualCorners) return;
+        const rec = getCurrentResult();
+        const mem = rec ? inMemoryCanvases.get(rec.id) : null;
+        if (!mem || !mem.sourceCanvas) return;
+        state.manualCorners[draggingKey] = toSvg(e);
+        renderManualCornersSvg(mem.sourceCanvas);
+      });
+      svg.addEventListener('pointerup', () => { draggingKey = null; });
+      svg.addEventListener('pointercancel', () => { draggingKey = null; });
+    }
+
+    // =========================================================================
+    // 8. CÂMERA CONTÍNUA & UPLOAD EM LOTE (PDF + IMAGENS)
+    // =========================================================================
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        $('cameraMsg').innerHTML = 'Câmera ao vivo indisponível neste contexto (<code>file://</code>). Use <strong>Tirar Foto (Nativo)</strong> ou abra via <code>https://</code> / <code>localhost</code>.';
+        return;
+      }
+      stopCamera();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: state.cameraFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        state.cameraStream = stream;
+        const video = $('cameraVideo');
+        video.srcObject = stream;
+        await video.play();
+        $('cameraPlaceholder').style.display = 'none';
+        video.style.display = 'block';
+        $('cameraOverlay').style.display = 'block';
+        $('btnStartCamera').style.display = 'none';
+        $('btnStopCamera').style.display = 'inline-flex';
+        $('btnSwitchCamera').style.display = 'inline-flex';
+        $('btnCaptureNow').disabled = false;
+        const caps = stream.getVideoTracks()[0].getCapabilities ? stream.getVideoTracks()[0].getCapabilities() : {};
+        $('btnTorch').style.display = caps.torch ? 'inline-flex' : 'none';
+        state.stableFrames = 0;
+        runCameraLoop();
+      } catch (err) {
+        $('cameraMsg').innerHTML = `Erro ao abrir câmera (${err.message}). Use <strong>Tirar Foto (Nativo)</strong>.`;
+      }
+    }
+
+    function stopCamera() {
+      if (state.cameraLoopId) { cancelAnimationFrame(state.cameraLoopId); state.cameraLoopId = null; }
+      if (state.cameraStream) { state.cameraStream.getTracks().forEach((t) => t.stop()); state.cameraStream = null; }
+      state.torchOn = false;
+      $('cameraVideo').style.display = 'none';
+      $('cameraOverlay').style.display = 'none';
+      $('cameraPlaceholder').style.display = 'block';
+      $('btnStartCamera').style.display = 'inline-flex';
+      $('btnStopCamera').style.display = 'none';
+      $('btnSwitchCamera').style.display = 'none';
+      $('btnTorch').style.display = 'none';
+      $('btnCaptureNow').disabled = true;
+    }
+
+    function runCameraLoop() {
+      const video = $('cameraVideo'), overlay = $('cameraOverlay'), octx = overlay.getContext('2d');
+      let lastCheck = 0;
+      const frameCanvas = document.createElement('canvas');
+      const fctx = frameCanvas.getContext('2d', { willReadFrequently: true });
+
+      const step = (ts) => {
+        if (!state.cameraStream) return;
+        if (video.readyState >= 2) {
+          const vw = video.videoWidth, vh = video.videoHeight;
+          if (overlay.width !== vw || overlay.height !== vh) { overlay.width = vw; overlay.height = vh; }
+          if (ts - lastCheck > 220) {
+            lastCheck = ts;
+            frameCanvas.width = vw; frameCanvas.height = vh;
+            fctx.drawImage(video, 0, 0, vw, vh);
+            const found = detectFiducials(frameCanvas);
+            octx.clearRect(0, 0, vw, vh);
+            octx.strokeStyle = 'rgba(255,255,255,0.35)'; octx.lineWidth = 2; octx.setLineDash([10, 8]);
+            octx.strokeRect(vw * 0.08, vh * 0.08, vw * 0.84, vh * 0.84);
+            octx.setLineDash([]);
+
+            if (found) {
+              state.stableFrames++;
+              octx.beginPath();
+              octx.moveTo(found.tl.x, found.tl.y); octx.lineTo(found.tr.x, found.tr.y);
+              octx.lineTo(found.br.x, found.br.y); octx.lineTo(found.bl.x, found.bl.y);
+              octx.closePath();
+              octx.strokeStyle = '#10b981'; octx.lineWidth = 5; octx.stroke();
+              octx.fillStyle = 'rgba(16, 185, 129, 0.14)'; octx.fill();
+              $('cameraMsg').textContent = `4 cantos travados (${Math.min(4, state.stableFrames)}/4)...`;
+
+              if ($('chkAutoCapture').checked && !state.isCapturingCamera && state.stableFrames >= 4 && ts - state.lastCaptureTime > 2500) {
+                state.lastCaptureTime = ts;
+                state.stableFrames = 0;
+                captureCameraFrame(found);
+              }
+            } else {
+              state.stableFrames = 0;
+              $('cameraMsg').textContent = 'Enquadre os 4 quadrados pretos do cartão...';
+            }
+          }
+        }
+        state.cameraLoopId = requestAnimationFrame(step);
+      };
+      state.cameraLoopId = requestAnimationFrame(step);
+    }
+
+    async function captureCameraFrame(knownCorners = null) {
+      const video = $('cameraVideo');
+      if (!video || video.readyState < 2 || state.isCapturingCamera) return;
+      state.isCapturingCamera = true;
+      try {
+        const snap = document.createElement('canvas');
+        snap.width = video.videoWidth; snap.height = video.videoHeight;
+        snap.getContext('2d').drawImage(video, 0, 0);
+        playChime();
+        $('cameraMsg').textContent = 'Lendo cartão e cabeçalho...';
+        const rec = await processAndAddExam(snap, {
+          originLabel: 'Câmera',
+          explicitCorners: knownCorners,
+          showInInspector: true
+        });
+        saveState();
+        refreshAllViews();
+        showToast(`Salva: #${String(rec.batchSeq).padStart(2, '0')} ${rec.studentName} (${fmtScore(rec.score)})`);
+      } finally {
+        state.isCapturingCamera = false;
+      }
+    }
+
+    function loadImageToCanvas(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const sc = Math.min(1, 2200 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc);
+          c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Falha ao ler imagem')); };
+        img.src = url;
+      });
+    }
+
+    async function handleBatchUpload(fileList) {
+      const files = Array.from(fileList || []).sort((a, b) => PT_BR_COLLATOR.compare(a.name, b.name));
+      if (!files.length) return;
+
+      state.batchCancelRequested = false;
+      $('pdfProgressWrap').classList.add('visible');
+
+      let totalDone = 0, autoOk = 0, needFix = 0;
+
+      const setProg = (txt, pct) => {
+        $('pdfProgressText').textContent = txt;
+        $('pdfProgressPct').textContent = `${Math.round(pct)}%`;
+        $('pdfProgressFill').style.width = `${Math.round(pct)}%`;
+        $('pdfProgressCounters').textContent = `${totalDone} processadas • ${autoOk} detectadas • ${needFix} para revisar`;
+      };
+
+      try {
+        for (let fi = 0; fi < files.length; fi++) {
+          if (state.batchCancelRequested) break;
+          const file = files[fi];
+          const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+          if (isPdf) {
+            if (!window.pdfjsLib) throw new Error('PDF.js não carregado.');
+            setProg(`Abrindo ${file.name}...`, 4);
+            const ab = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+            const numPages = pdf.numPages;
+
+            for (let p = 1; p <= numPages; p++) {
+              if (state.batchCancelRequested) break;
+              setProg(`${file.name} — Página ${p} de ${numPages}`, (p / numPages) * 100);
+              const page = await pdf.getPage(p);
+              const pdfHeader = state.prefs.batchMode === 'ocr_auto'
+                ? await extractHeaderFromPdfPage(page)
+                : null;
+              const baseVp = page.getViewport({ scale: 1 });
+              const targetScale = Math.min(2.4, 2200 / Math.max(baseVp.width, baseVp.height));
+              const vp = page.getViewport({ scale: Math.max(1.6, targetScale) });
+
+              const c = document.createElement('canvas');
+              c.width = Math.round(vp.width);
+              c.height = Math.round(vp.height);
+              await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+
+              const rec = await processAndAddExam(c, {
+                originLabel: numPages > 1 ? `${file.name} (Pág. ${p})` : file.name,
+                pdfHeader,
+                onOcrStart: () => setProg(`${file.name} — Página ${p}/${numPages} (Lendo cabeçalho OCR...)`, (p / numPages) * 100),
+                showInInspector: p === numPages
+              });
+              totalDone++;
+              if (rec.detectedAuto) autoOk++; else needFix++;
+              setProg(`${file.name} — Página ${p} de ${numPages}`, (p / numPages) * 100);
+
+              if (p % 3 === 0) {
+                renderBatchQueue();
+                updateNextStudentBanner();
+              }
+              await new Promise((r) => setTimeout(r, 12));
+            }
+          } else if (file.type.startsWith('image/')) {
+            setProg(`Lendo ${file.name} (${fi + 1}/${files.length})`, ((fi + 1) / files.length) * 100);
+            const c = await loadImageToCanvas(file);
+            const rec = await processAndAddExam(c, {
+              originLabel: file.name,
+              onOcrStart: () => setProg(`Lendo cabeçalho OCR de ${file.name}...`, ((fi + 1) / files.length) * 100),
+              showInInspector: fi === files.length - 1
+            });
+            totalDone++;
+            if (rec.detectedAuto) autoOk++; else needFix++;
+            await new Promise((r) => setTimeout(r, 12));
+          }
+        }
+
+        saveState();
+        refreshAllViews();
+        showToast(state.batchCancelRequested
+          ? `Lote interrompido: ${totalDone} prova(s) salva(s).`
+          : `Lote concluído: ${totalDone} prova(s) corrigida(s) (${autoOk} automáticas)!`);
+      } catch (err) {
+        console.error(err);
+        showToast(`Erro no lote: ${err.message}`);
+      } finally {
+        setTimeout(() => $('pdfProgressWrap').classList.remove('visible'), 1200);
+      }
+    }
+
+    // =========================================================================
+    // 9. PLANILHA ALFABÉTICA (VISUALIZAÇÃO + EXCEL .XLSX + CSV)
+    // =========================================================================
+    function buildSpreadsheetRows() {
+      const sortMode = $('selectSortResults').value;
+      const filterClassId = $('selectFilterClass').value;
+      const searchQ = ($('inputSearchStudent').value || '').trim().toLowerCase();
+      const includeAbsent = $('chkIncludeAbsent').checked;
+
+      let rows = state.results.filter((r) => {
+        if (filterClassId === 'all') return true;
+        if (filterClassId.startsWith('name::')) {
+          return normNoAccents(r.studentClass) === filterClassId.slice(6);
+        }
+        const clsObj = state.classes.find((c) => c.id === filterClassId);
+        return r.classId === filterClassId || (clsObj && normNoAccents(r.studentClass) === normNoAccents(clsObj.name));
+      }).map((r) => ({
+        type: 'graded',
+        id: r.id,
+        batchSeq: r.batchSeq || 0,
+        studentName: r.studentName || '',
+        studentClass: r.studentClass || '',
+        studentShift: r.studentShift || '',
+        classId: r.classId,
+        orderName: r.orderName || '',
+        hits: r.hits,
+        score: r.score,
+        maxScore: r.maxScore || 10,
+        correctCount: r.correctCount,
+        wrongCount: r.wrongCount,
+        blankCount: r.blankCount,
+        doubleCount: r.doubleCount,
+        detectedAuto: r.detectedAuto,
+        headerCropDataUrl: r.headerCropDataUrl,
+        itemsSummary: r.itemsSummary || []
+      }));
+
+      // Incluir alunos da turma que ainda não foram escaneados ("Faltou")
+      if (includeAbsent && !filterClassId.startsWith('name::')) {
+        const targetClasses = filterClassId === 'all' ? [getActiveClass()] : state.classes.filter((c) => c.id === filterClassId);
+        for (const cls of targetClasses) {
+          if (!cls) continue;
+          const presentNames = new Set(
+            rows.filter((r) => r.classId === cls.id || normNoAccents(r.studentClass) === normNoAccents(cls.name))
+              .map((r) => normNoAccents(r.studentName))
+          );
+          for (const stName of cls.students) {
+            if (!presentNames.has(normNoAccents(stName))) {
+              rows.push({
+                type: 'absent',
+                id: null,
+                batchSeq: null,
+                studentName: stName,
+                studentClass: cls.name,
+                studentShift: cls.shift || '',
+                classId: cls.id,
+                orderName: '—',
+                hits: null,
+                score: null,
+                maxScore: Number(getActiveOrder().maxScore) || 10,
+                correctCount: 0, wrongCount: 0, blankCount: 0, doubleCount: 0,
+                detectedAuto: true,
+                headerCropDataUrl: null,
+                itemsSummary: []
+              });
+            }
+          }
+        }
+      }
+
+      if (searchQ) {
+        rows = rows.filter((r) => r.studentName.toLowerCase().includes(searchQ));
+      }
+
+      rows.sort((a, b) => {
+        if (sortMode === 'alpha_asc') return PT_BR_COLLATOR.compare(a.studentName, b.studentName);
+        if (sortMode === 'alpha_desc') return PT_BR_COLLATOR.compare(b.studentName, a.studentName);
+        if (sortMode === 'scan_asc') {
+          if (a.batchSeq === null && b.batchSeq === null) return PT_BR_COLLATOR.compare(a.studentName, b.studentName);
+          if (a.batchSeq === null) return 1;
+          if (b.batchSeq === null) return -1;
+          return a.batchSeq - b.batchSeq;
+        }
+        if (sortMode === 'score_desc') {
+          if (a.score === null && b.score === null) return PT_BR_COLLATOR.compare(a.studentName, b.studentName);
+          if (a.score === null) return 1;
+          if (b.score === null) return -1;
+          return (b.score - a.score) || PT_BR_COLLATOR.compare(a.studentName, b.studentName);
+        }
+        if (sortMode === 'score_asc') {
+          if (a.score === null && b.score === null) return PT_BR_COLLATOR.compare(a.studentName, b.studentName);
+          if (a.score === null) return 1;
+          if (b.score === null) return -1;
+          return (a.score - b.score) || PT_BR_COLLATOR.compare(a.studentName, b.studentName);
+        }
+        return 0;
+      });
+
+      return rows;
+    }
+
+    function getAlphabeticalExportRows() {
+      const prevSort = $('selectSortResults').value;
+      $('selectSortResults').value = 'alpha_asc';
+      const rows = buildSpreadsheetRows();
+      $('selectSortResults').value = prevSort;
+      return rows;
+    }
+
+    function exportExcelXlsx() {
+      const rows = getAlphabeticalExportRows();
+      if (rows.length === 0) {
+        showToast('Não há dados para exportar.');
+        return;
+      }
+      const order = getActiveOrder();
+      const cls = getActiveClass();
+      const todayStr = new Date().toLocaleDateString('pt-BR');
+      const qHeaders = Array.from({ length: TOTAL_QUESTIONS }, (_, i) => `Q${String(i + 1).padStart(2, '0')}`);
+      const buildSheetFromRows = (sheetRows, turmaTitulo) => {
+        const aoa = [
+          ['CENTRO INTEGRADO DE EDUCAÇÃO DO CONDE (CIEC) — REDE ESTADUAL • CONDE – BAHIA'],
+          ['INEP: 29155673 • SEC: 1108524 • NTE 18 | Direção: Profa. Emileidy M. dos S. Neves | Secretária: Jocely B. Moreira'],
+          [`PLANILHA OFICIAL DE NOTAS (ORDEM ALFABÉTICA) — ${order.unit || 'AVALIAÇÃO'} / ${cls.year || '2026'}`],
+          [`Turma: ${turmaTitulo} | Disciplina: ${order.subject || '-'} | Professor(a): ${order.teacher || '-'} | Gabarito: ${order.name} | Data: ${todayStr}`],
+          [],
+          ['Nº', 'Estudante', 'Turma', 'Turno', 'Ordem Esc.', 'Gabarito', 'Acertos', 'Erros', 'Brancos', 'Duplas', 'Nota', '%', 'Situação', ...qHeaders]
+        ];
+
+        sheetRows.forEach((r, idx) => {
+          const isAbsent = r.type === 'absent';
+          const pct = isAbsent ? '' : Math.round((r.score / r.maxScore) * 100);
+          const sit = isAbsent ? 'Faltou' : (!r.detectedAuto ? 'Revisar cantos' : (r.score / r.maxScore >= 0.6 ? 'Aprovado' : 'Abaixo da média'));
+          const qCols = Array.from({ length: TOTAL_QUESTIONS }, (_, i) => {
+            if (isAbsent) return '';
+            const it = r.itemsSummary[i];
+            return it && it.choice ? it.choice : '-';
+          });
+          aoa.push([
+            idx + 1,
+            r.studentName,
+            r.studentClass,
+            r.studentShift || '-',
+            r.batchSeq || '-',
+            r.orderName,
+            isAbsent ? '-' : r.hits,
+            isAbsent ? '-' : r.wrongCount,
+            isAbsent ? '-' : r.blankCount,
+            isAbsent ? '-' : r.doubleCount,
+            isAbsent ? '-' : Number(r.score.toFixed(2)),
+            isAbsent ? '-' : `${pct}%`,
+            sit,
+            ...qCols
+          ]);
+        });
+
+        const gradedOnly = sheetRows.filter((r) => r.type === 'graded' && r.detectedAuto);
+        const avg = gradedOnly.length ? gradedOnly.reduce((s, r) => s + r.score, 0) / gradedOnly.length : 0;
+        aoa.push([]);
+        aoa.push(['Resumo da Turma', `Avaliadas: ${gradedOnly.length}`, `Média: ${avg.toFixed(2)}`, `Faltosos: ${sheetRows.length - gradedOnly.length}`]);
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [
+          { wch: 5 }, { wch: 36 }, { wch: 11 }, { wch: 14 }, { wch: 10 }, { wch: 16 },
+          { wch: 8 }, { wch: 7 }, { wch: 8 }, { wch: 7 }, { wch: 8 }, { wch: 7 }, { wch: 16 },
+          ...Array(TOTAL_QUESTIONS).fill({ wch: 4 })
+        ];
+        return ws;
+      };
+
+      if (window.XLSX) {
+        const wb = XLSX.utils.book_new();
+        const usedNames = new Set(['Notas (Ordem Alfabética)', 'Análise por Questão']);
+        const sanitizeTabName = (raw) => {
+          let base = String(raw || 'Turma').replace(/[\[\]:*?/\\]/g, '').trim() || 'Turma';
+          base = base.slice(0, 31);
+          let name = base, k = 2;
+          while (usedNames.has(name)) {
+            const suf = ` (${k++})`;
+            name = base.slice(0, 31 - suf.length) + suf;
+          }
+          usedNames.add(name);
+          return name;
+        };
+
+        // Aba 1: Geral em ordem alfabética
+        XLSX.utils.book_append_sheet(wb, buildSheetFromRows(rows, `${cls.name} (${cls.shift})`), 'Notas (Ordem Alfabética)');
+
+        // Abas extras por Turma quando houver mais de 1 turma
+        const classGroups = new Map();
+        rows.forEach((r) => {
+          const key = (r.studentClass || 'Sem Turma').trim();
+          if (!classGroups.has(key)) classGroups.set(key, []);
+          classGroups.get(key).push(r);
+        });
+        if (classGroups.size > 1) {
+          for (const [tName, tRows] of classGroups.entries()) {
+            const sortedT = tRows.slice().sort((a, b) => PT_BR_COLLATOR.compare(a.studentName, b.studentName));
+            XLSX.utils.book_append_sheet(wb, buildSheetFromRows(sortedT, tName), sanitizeTabName(`Turma ${tName}`));
+          }
+        }
+
+        // Aba final: Análise por Questão
+        const gradedOnlyAll = rows.filter((r) => r.type === 'graded' && r.detectedAuto);
+        const qAoa = [
+          ['Análise de Desempenho por Questão — CIEC'],
+          ['Questão', 'Gabarito Oficial', 'Acertos', '% Acerto', 'Erros', 'Em Branco', 'Dupla Marcação']
+        ];
+        for (let q = 0; q < TOTAL_QUESTIONS; q++) {
+          let cOk = 0, cErr = 0, cBlk = 0, cDbl = 0;
+          gradedOnlyAll.forEach((r) => {
+            const it = r.itemsSummary[q];
+            if (!it) return;
+            if (it.status === 'CORRECT' || it.status === 'ANNULLED') cOk++;
+            else if (it.status === 'WRONG') cErr++;
+            else if (it.status === 'DOUBLE') cDbl++;
+            else cBlk++;
+          });
+          const pctQ = gradedOnlyAll.length ? `${Math.round((cOk / gradedOnlyAll.length) * 100)}%` : '0%';
+          qAoa.push([`Q${String(q + 1).padStart(2, '0')}`, order.annulled[q] ? 'ANULADA' : (order.answers[q] || '-'), cOk, pctQ, cErr, cBlk, cDbl]);
+        }
+        const ws2 = XLSX.utils.aoa_to_sheet(qAoa);
+        ws2['!cols'] = [{ wch: 10 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 16 }];
+        XLSX.utils.book_append_sheet(wb, ws2, 'Análise por Questão');
+
+        const safeName = (cls.name || 'turma').replace(/[^a-z0-9_-]+/gi, '_');
+        XLSX.writeFile(wb, `Planilha_Notas_${safeName}_Alfabetica.xlsx`);
+        showToast('Planilha Excel (.xlsx) em ordem alfabética exportada!');
+      } else {
+        // Fallback offline para .xls (HTML Workbook compatível com Excel)
+        const htmlRows = rows.map((r, idx) => {
+          const isAbs = r.type === 'absent';
+          return `<tr><td>${idx + 1}</td><td>${escapeHtml(r.studentName)}</td><td>${escapeHtml(r.studentClass)}</td><td>${escapeHtml(r.studentShift || '-')}</td><td>${r.batchSeq || '-'}</td><td>${escapeHtml(r.orderName)}</td><td>${isAbs ? '-' : r.hits}</td><td>${isAbs ? '-' : fmtScore(r.score)}</td></tr>`;
+        }).join('');
+        const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"/></head><body><h3>CENTRO INTEGRADO DE EDUCAÇÃO DO CONDE (CIEC) — NOTAS EM ORDEM ALFABÉTICA</h3><table border="1"><tr><th>Nº</th><th>Estudante</th><th>Turma</th><th>Turno</th><th>Esc.</th><th>Gabarito</th><th>Acertos</th><th>Nota</th></tr>${htmlRows}</table></body></html>`;
+        const blob = new Blob(['\uFEFF' + doc], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Planilha_Notas_Alfabetica.xls`;
+        a.click();
+        showToast('Planilha Excel (.xls) em ordem alfabética exportada!');
+      }
+    }
+
+    function exportCsvAlphabetical() {
+      const rows = getAlphabeticalExportRows();
+      if (!rows.length) { showToast('Não há dados para exportar.'); return; }
+      const qHeaders = Array.from({ length: TOTAL_QUESTIONS }, (_, i) => `Q${String(i + 1).padStart(2, '0')}`);
+      const header = ['N', 'Estudante', 'Turma', 'Turno', 'Ordem_Esc', 'Gabarito', 'Acertos', 'Nota', 'Situacao', ...qHeaders];
+      const csvRows = rows.map((r, idx) => {
+        const isAbs = r.type === 'absent';
+        const sit = isAbs ? 'Faltou' : (!r.detectedAuto ? 'Revisar' : (r.score / r.maxScore >= 0.6 ? 'Aprovado' : 'Abaixo da media'));
+        const qCols = Array.from({ length: TOTAL_QUESTIONS }, (_, i) => {
+          if (isAbs) return '';
+          const it = r.itemsSummary[i];
+          return it && it.choice ? it.choice : '-';
+        });
+        return [
+          idx + 1, r.studentName, r.studentClass, r.studentShift || '-', r.batchSeq || '-', r.orderName,
+          isAbs ? '-' : r.hits, isAbs ? '-' : fmtScore(r.score), sit, ...qCols
+        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';');
+      });
+      const blob = new Blob(['\uFEFF' + header.join(';') + '\r\n' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `notas_ciec_alfabetica_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast('CSV em ordem alfabética exportado!');
+    }
+
+    // =========================================================================
+    // 10. RENDERIZAÇÃO DAS ABAS E TABELAS
+    // =========================================================================
+    function renderGabaritoUI() {
+      const active = getActiveOrder();
+      const filledCount = active.answers.filter((a, i) => a !== null || active.annulled[i]).length;
+
+      $('headerKeyName').textContent = active.name;
+      $('headerKeyCount').textContent = `${filledCount}/${TOTAL_QUESTIONS}`;
+      $('headerKeyDot').classList.toggle('incomplete', filledCount < TOTAL_QUESTIONS);
+
+      const optionsHtml = state.orders.map((o) => {
+        const cnt = o.answers.filter((a, i) => a !== null || o.annulled[i]).length;
+        return `<option value="${o.id}" ${o.id === active.id ? 'selected' : ''}>${escapeHtml(o.name)} (${cnt}/25)</option>`;
+      }).join('');
+      $('selectOrder').innerHTML = optionsHtml;
+      $('selectActiveKeyCorrigir').innerHTML = optionsHtml;
+
+      $('inputOrderName').value = active.name;
+      $('inputOrderSubject').value = active.subject || '';
+      $('inputOrderUnit').value = active.unit || 'III UNIDADE';
+      $('inputOrderTeacher').value = active.teacher || '';
+      $('inputMaxScore').value = active.maxScore;
+      $('btnDeleteOrder').disabled = state.orders.length <= 1;
+
+      const seq = active.answers.map((a, i) => (active.annulled[i] ? '*' : a || '_')).join('');
+      $('inputQuickSequence').value = active.answers.map((a) => a || '').join('');
+      $('activeKeyMiniPreview').textContent = `Gabarito: ${seq}`;
+      $('incompleteKeyAlert').style.display = filledCount < TOTAL_QUESTIONS ? 'block' : 'none';
+      $('gabaritoStatusText').textContent = filledCount === TOTAL_QUESTIONS
+        ? 'Gabarito completo! Pronto para corrigir em lote.'
+        : `Faltam ${TOTAL_QUESTIONS - filledCount} questões para completar o gabarito.`;
+
+      const buildTable = (startQ, endQ) => {
+        let rowsHtml = '';
+        for (let q = startQ; q <= endQ; q++) {
+          const ans = active.answers[q], isAnnul = active.annulled[q];
+          rowsHtml += `
+            <div class="omr-row ${isAnnul ? 'annulled-row' : ''}">
+              <span class="q-num">${String(q + 1).padStart(2, '0')}</span>
+              ${LETTERS.map((lt) => `<button type="button" class="bubble-btn ${ans === lt ? 'selected' : ''}" data-q="${q}" data-lt="${lt}">${lt}</button>`).join('')}
+              <button type="button" class="annul-toggle ${isAnnul ? 'active' : ''}" data-annul-q="${q}">${isAnnul ? 'Anulada' : 'Anular'}</button>
+            </div>
+          `;
+        }
+        return `<div class="omr-table-card"><div class="omr-table-head"><span>QUESTÃO</span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>STATUS</span></div>${rowsHtml}</div>`;
+      };
+      $('gabaritoGridContainer').innerHTML = buildTable(0, 12) + buildTable(13, 24);
+    }
+
+    function renderRosterUI() {
+      const cls = getActiveClass();
+      $('headerClassName').textContent = cls.name;
+      $('headerClassCount').textContent = cls.students.length;
+
+      const clsOpts = state.classes.map((c) => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${escapeHtml(c.name)} (${c.students.length} alunos)</option>`).join('');
+      $('selectClass').innerHTML = clsOpts;
+      $('selectActiveClassCorrigir').innerHTML = clsOpts;
+
+      const prevFilter = $('selectFilterClass').value || 'all';
+      const extraClassNames = [];
+      const regNorms = new Set(state.classes.map((c) => normNoAccents(c.name)));
+      state.results.forEach((r) => {
+        const nm = (r.studentClass || '').trim();
+        if (nm && !regNorms.has(normNoAccents(nm)) && !extraClassNames.some((e) => normNoAccents(e) === normNoAccents(nm))) {
+          extraClassNames.push(nm);
+        }
+      });
+      const extraOpts = extraClassNames.map((n) => `<option value="name::${normNoAccents(n)}">${escapeHtml(n)} (detectada)</option>`).join('');
+      $('selectFilterClass').innerHTML = `<option value="all">Todas as Turmas</option>` + clsOpts + extraOpts;
+      const validFilter = Array.from($('selectFilterClass').options).some((op) => op.value === prevFilter);
+      $('selectFilterClass').value = validFilter ? prevFilter : 'all';
+
+      $('inputClassName').value = cls.name;
+      const shiftSel = $('inputClassShift');
+      const targetShift = normNoAccents(cls.shift || 'INTEGRAL 7H');
+      const matchedOpt = Array.from(shiftSel.options).find((o) => normNoAccents(o.value) === targetShift);
+      if (matchedOpt) {
+        shiftSel.value = matchedOpt.value;
+      } else if (cls.shift) {
+        const opt = document.createElement('option');
+        opt.value = cls.shift;
+        opt.textContent = cls.shift;
+        shiftSel.appendChild(opt);
+        shiftSel.value = cls.shift;
+      }
+      $('inputClassYear').value = cls.year || '2026';
+      $('btnDeleteClass').disabled = state.classes.length <= 1;
+
+      if (document.activeElement !== $('textareaRoster')) {
+        $('textareaRoster').value = cls.students.join('\n');
+      }
+
+      // Datalist para autocomplete na conferência
+      $('rosterDatalist').innerHTML = cls.students.map((s) => `<option value="${escapeHtml(s)}"></option>`).join('');
+
+      // Radios de modo de ordenação
+      const mode = state.prefs.batchMode || 'ocr_auto';
+      $('modeOptOcr').classList.toggle('active', mode === 'ocr_auto');
+      $('modeOptRoster').classList.toggle('active', mode === 'roster_order');
+      $('modeOptScan').classList.toggle('active', mode === 'scan_order');
+      const radEl = document.querySelector(`input[name="batchMode"][value="${mode}"]`);
+      if (radEl) radEl.checked = true;
+      $('selectBatchModeCorrigir').value = mode;
+      $('numStartIndex').value = state.prefs.startIndex || 1;
+      $('startIndexRow').style.opacity = mode === 'roster_order' ? '1' : '0.5';
+
+      // Tabela de status dos estudantes da turma
+      const classResults = state.results.filter((r) => r.classId === cls.id || normNoAccents(r.studentClass) === normNoAccents(cls.name));
+      const byName = new Map();
+      classResults.forEach((r) => byName.set(normNoAccents(r.studentName), r));
+
+      let doneCnt = 0;
+      $('rosterSummaryCount').textContent = cls.students.length;
+      $('rosterStatusBody').innerHTML = cls.students.length === 0
+        ? '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:20px;">Cole ou importe a lista de estudantes acima (ou importe direto do PDF de cartões).</td></tr>'
+        : cls.students.map((name, i) => {
+          const found = byName.get(normNoAccents(name));
+          if (found) doneCnt++;
+          return `
+            <tr>
+              <td><strong>${String(i + 1).padStart(2, '0')}</strong></td>
+              <td>${escapeHtml(name)}</td>
+              <td>${found ? `<span class="badge badge-ok">Corrigida (#${found.batchSeq})</span>` : '<span class="badge badge-muted">Pendente</span>'}</td>
+              <td><strong>${found ? fmtScore(found.score) : '—'}</strong></td>
+            </tr>
+          `;
+        }).join('');
+      $('rosterDoneCount').textContent = `${doneCnt}/${cls.students.length} corrigidas`;
+    }
+
+    function renderResults() {
+      const rows = buildSpreadsheetRows();
+      const gradedRows = rows.filter((r) => r.type === 'graded');
+      const validGraded = gradedRows.filter((r) => r.detectedAuto);
+      $('resultsCountBadge').textContent = state.results.length;
+
+      // Metadados do relatório oficial impresso
+      const order = getActiveOrder();
+      const cls = getActiveClass();
+      $('printReportMeta').innerHTML = `
+        <strong>ATA / PLANILHA DE RESULTADOS EM ORDEM ALFABÉTICA</strong> — ${escapeHtml(order.unit || '')} / ${escapeHtml(cls.year || '2026')}<br/>
+        <strong>Turma:</strong> ${escapeHtml(cls.name)} (${escapeHtml(cls.shift)}) •
+        <strong>Disciplina:</strong> ${escapeHtml(order.subject || '—')} •
+        <strong>Professor(a):</strong> ${escapeHtml(order.teacher || '—')} •
+        <strong>Gabarito:</strong> ${escapeHtml(order.name)} •
+        <strong>Data:</strong> ${new Date().toLocaleDateString('pt-BR')}
+      `;
+
+      if (validGraded.length === 0) {
+        $('kpiTotal').textContent = gradedRows.length;
+        $('kpiAvg').textContent = '0,0';
+        $('kpiMinMax').textContent = '—';
+        $('kpiPassRate').textContent = '0%';
+        $('questionChart').innerHTML = '';
+      } else {
+        const scores = validGraded.map((r) => r.score);
+        const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+        const max = Math.max(...scores), min = Math.min(...scores);
+        const passed = validGraded.filter((r) => (r.score / r.maxScore) >= 0.6).length;
+        $('kpiTotal').textContent = gradedRows.length;
+        $('kpiAvg').textContent = fmtScore(avg);
+        $('kpiMinMax').textContent = `${fmtScore(max)} / ${fmtScore(min)}`;
+        $('kpiPassRate').textContent = `${Math.round((passed / validGraded.length) * 100)}%`;
+
+        const qHits = Array(TOTAL_QUESTIONS).fill(0);
+        validGraded.forEach((r) => r.itemsSummary.forEach((it, idx) => {
+          if (it.status === 'CORRECT' || it.status === 'ANNULLED') qHits[idx]++;
+        }));
+        $('questionChart').innerHTML = qHits.map((cnt, idx) => {
+          const pct = Math.round((cnt / validGraded.length) * 100);
+          const clsBar = pct >= 70 ? 'high' : pct >= 45 ? 'mid' : 'low';
+          return `<div class="bar-col"><span class="bar-pct">${pct}%</span><div class="bar-fill ${clsBar}" style="height:${Math.max(4, pct)}%;"></div><span class="bar-lbl">${String(idx + 1).padStart(2, '0')}</span></div>`;
+        }).join('');
+      }
+
+      if (rows.length === 0) {
+        $('resultsTableBody').innerHTML = '<tr><td colspan="10" style="text-align:center; color:var(--text-muted); padding:26px;">Nenhuma prova corrigida ainda.</td></tr>';
+        return;
+      }
+
+      $('resultsTableBody').innerHTML = rows.map((r, idx) => {
+        if (r.type === 'absent') {
+          return `
+            <tr style="background:#f8fafc; color:var(--text-muted);">
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(r.studentName)}</td>
+              <td>${escapeHtml(r.studentClass)}</td>
+              <td>${escapeHtml(r.studentShift || '—')}</td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+              <td><strong>—</strong></td>
+              <td><span class="badge badge-muted">Faltou / Pendente</span></td>
+              <td class="no-print">—</td>
+            </tr>
+          `;
+        }
+        const sitBadge = !r.detectedAuto
+          ? '<span class="badge badge-err">Revisar cantos</span>'
+          : (r.score / r.maxScore >= 0.6 ? '<span class="badge badge-ok">Aprovado</span>' : '<span class="badge badge-warn">Abaixo da média</span>');
+        return `
+          <tr>
+            <td><strong>${idx + 1}</strong></td>
+            <td>
+              ${r.headerCropDataUrl ? `<img class="thumb-name" src="${r.headerCropDataUrl}" alt="Cabeçalho do estudante" />` : ''}
+              <input type="text" value="${escapeHtml(r.studentName)}" data-edit-name="${r.id}" style="padding:4px 7px; font-size:0.84rem;" />
+            </td>
+            <td>
+              <input type="text" value="${escapeHtml(r.studentClass)}" data-edit-class="${r.id}" style="padding:4px 7px; font-size:0.84rem; max-width:95px;" />
+            </td>
+            <td>
+              <input type="text" value="${escapeHtml(r.studentShift || '')}" data-edit-shift="${r.id}" style="padding:4px 7px; font-size:0.82rem; max-width:120px;" />
+            </td>
+            <td><span class="badge badge-muted">#${String(r.batchSeq).padStart(2, '0')}</span></td>
+            <td><span class="badge badge-info">${escapeHtml(r.orderName)}</span></td>
+            <td><strong>${r.detectedAuto ? `${r.hits}/${TOTAL_QUESTIONS}` : '—'}</strong></td>
+            <td><strong style="color:var(--navy); font-size:0.98rem;">${r.detectedAuto ? fmtScore(r.score) : '—'}</strong></td>
+            <td>${sitBadge}</td>
+            <td class="no-print" style="white-space:nowrap;">
+              <button class="btn btn-outline btn-sm" data-view-res="${r.id}">Conferir</button>
+              <button class="btn btn-danger btn-sm" data-del-res="${r.id}">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function refreshAllViews() {
+      renderGabaritoUI();
+      renderRosterUI();
+      updateNextStudentBanner();
+      renderBatchQueue();
+      renderInspection();
+      renderResults();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${tabName}`));
+      if (tabName !== 'corrigir' && state.cameraStream) stopCamera();
+      if (tabName === 'resultados') renderResults();
+    }
+
+    // =========================================================================
+    // 11. EVENTOS E INICIALIZAÇÃO
+    // =========================================================================
+    function bindEvents() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      $('btnGoToTurmas').addEventListener('click', () => switchTab('turmas'));
+      $('btnGoToCorrigir').addEventListener('click', () => switchTab('corrigir'));
+      $('btnGoToResults').addEventListener('click', () => switchTab('resultados'));
+
+      // Logos customizadas
+      $('btnOpenLogoModal').addEventListener('click', () => $('logoModal').classList.add('open'));
+      $('btnCloseLogoModal').addEventListener('click', () => $('logoModal').classList.remove('open'));
+      $('btnDoneLogoModal').addEventListener('click', () => $('logoModal').classList.remove('open'));
+      const handleLogoFile = (inputId, key) => {
+        $(inputId).addEventListener('change', (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            state.logos[key] = reader.result;
+            saveState();
+            renderInstitutionalLogos();
+            showToast('Logo atualizada!');
+          };
+          reader.readAsDataURL(f);
+        });
+      };
+      handleLogoFile('inputCiecLogoFile', 'ciec');
+      handleLogoFile('inputBahiaLogoFile', 'bahia');
+      $('btnResetLogos').addEventListener('click', () => {
+        state.logos = { ciec: null, bahia: null };
+        saveState();
+        renderInstitutionalLogos();
+        showToast('Símbolos padrão restaurados.');
+      });
+
+      // Gabarito
+      $('selectOrder').addEventListener('change', (e) => { state.activeOrderId = e.target.value; saveState(); renderGabaritoUI(); });
+      $('selectActiveKeyCorrigir').addEventListener('change', (e) => { state.activeOrderId = e.target.value; saveState(); renderGabaritoUI(); });
+      $('inputOrderName').addEventListener('input', (e) => { getActiveOrder().name = e.target.value || 'Gabarito'; saveState(); renderGabaritoUI(); });
+      $('inputOrderSubject').addEventListener('input', (e) => { getActiveOrder().subject = e.target.value; saveState(); });
+      $('inputOrderUnit').addEventListener('change', (e) => { getActiveOrder().unit = e.target.value; saveState(); });
+      $('inputOrderTeacher').addEventListener('input', (e) => { getActiveOrder().teacher = e.target.value; saveState(); });
+      $('inputMaxScore').addEventListener('change', (e) => { getActiveOrder().maxScore = Math.max(1, Number(e.target.value) || 10); saveState(); renderGabaritoUI(); });
+
+      $('btnNewOrder').addEventListener('click', () => {
+        const ch = String.fromCharCode(65 + (state.orders.length % 26));
+        const o = createEmptyOrder(`Gabarito ${ch}`, getActiveOrder().subject);
+        state.orders.push(o); state.activeOrderId = o.id; saveState(); renderGabaritoUI();
+      });
+      $('btnDuplicateOrder').addEventListener('click', () => {
+        const cur = getActiveOrder();
+        const copy = { ...cur, id: uid('ord'), name: `${cur.name} (Cópia)`, answers: cur.answers.slice(), annulled: cur.annulled.slice() };
+        state.orders.push(copy); state.activeOrderId = copy.id; saveState(); renderGabaritoUI();
+      });
+      $('btnDeleteOrder').addEventListener('click', () => {
+        if (state.orders.length <= 1) return;
+        const cur = getActiveOrder();
+        state.orders = state.orders.filter((o) => o.id !== cur.id);
+        state.activeOrderId = state.orders[0].id; saveState(); renderGabaritoUI();
+      });
+
+      $('gabaritoGridContainer').addEventListener('click', (e) => {
+        const b = e.target.closest('.bubble-btn');
+        if (b) {
+          const q = Number(b.dataset.q), lt = b.dataset.lt, cur = getActiveOrder();
+          cur.answers[q] = cur.answers[q] === lt ? null : lt;
+          saveState(); renderGabaritoUI(); return;
+        }
+        const a = e.target.closest('.annul-toggle');
+        if (a) {
+          const q = Number(a.dataset.annulQ), cur = getActiveOrder();
+          cur.annulled[q] = !cur.annulled[q];
+          saveState(); renderGabaritoUI();
+        }
+      });
+
+      const applySeq = () => {
+        const clean = $('inputQuickSequence').value.toUpperCase().replace(/[^A-E]/g, '').slice(0, TOTAL_QUESTIONS);
+        if (!clean.length) return showToast('Digite letras de A a E.');
+        const cur = getActiveOrder();
+        for (let i = 0; i < clean.length; i++) cur.answers[i] = clean[i];
+        saveState(); renderGabaritoUI(); showToast(`${clean.length} respostas aplicadas!`);
+      };
+      $('btnApplySequence').addEventListener('click', applySeq);
+      $('inputQuickSequence').addEventListener('keydown', (e) => { if (e.key === 'Enter') applySeq(); });
+      $('btnRandomOrder').addEventListener('click', () => {
+        const cur = getActiveOrder();
+        cur.answers = Array.from({ length: TOTAL_QUESTIONS }, () => LETTERS[Math.floor(Math.random() * 5)]);
+        cur.annulled = Array(TOTAL_QUESTIONS).fill(false);
+        saveState(); renderGabaritoUI();
+      });
+      $('btnClearOrder').addEventListener('click', () => {
+        const cur = getActiveOrder();
+        cur.answers = Array(TOTAL_QUESTIONS).fill(null);
+        cur.annulled = Array(TOTAL_QUESTIONS).fill(false);
+        saveState(); renderGabaritoUI();
+      });
+
+      // Turmas & Lista
+      const parseRosterText = (txt) =>
+        txt.split(/\r?\n/)
+          .map((l) => l.replace(/^\s*\d+[\s.\-):]+/, '').replace(/\s+/g, ' ').trim())
+          .filter(Boolean);
+
+      $('selectClass').addEventListener('change', (e) => { state.activeClassId = e.target.value; saveState(); refreshAllViews(); });
+      $('selectActiveClassCorrigir').addEventListener('change', (e) => { state.activeClassId = e.target.value; saveState(); refreshAllViews(); });
+      $('inputClassName').addEventListener('input', (e) => { getActiveClass().name = e.target.value || 'Turma'; saveState(); renderRosterUI(); });
+      $('inputClassShift').addEventListener('change', (e) => { getActiveClass().shift = e.target.value; saveState(); });
+      $('inputClassYear').addEventListener('input', (e) => { getActiveClass().year = e.target.value; saveState(); });
+
+      $('btnNewClass').addEventListener('click', () => {
+        const c = createEmptyClass(`Turma ${state.classes.length + 1}`);
+        state.classes.push(c); state.activeClassId = c.id; saveState(); refreshAllViews();
+      });
+      $('btnDeleteClass').addEventListener('click', () => {
+        if (state.classes.length <= 1) return;
+        const cur = getActiveClass();
+        state.classes = state.classes.filter((c) => c.id !== cur.id);
+        state.activeClassId = state.classes[0].id; saveState(); refreshAllViews();
+      });
+
+      $('btnSaveRoster').addEventListener('click', () => {
+        getActiveClass().students = parseRosterText($('textareaRoster').value);
+        saveState(); refreshAllViews();
+        showToast(`Lista salva com ${getActiveClass().students.length} estudantes!`);
+      });
+      $('btnSortRosterAZ').addEventListener('click', () => {
+        const list = parseRosterText($('textareaRoster').value).sort((a, b) => PT_BR_COLLATOR.compare(a, b));
+        getActiveClass().students = list;
+        $('textareaRoster').value = list.join('\n');
+        saveState(); refreshAllViews();
+        showToast('Lista ordenada de A a Z!');
+      });
+      $('inputImportPdfRoster').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        if (!window.pdfjsLib) {
+          showToast('PDF.js não carregado.');
+          e.target.value = '';
+          return;
+        }
+        try {
+          showToast('Extraindo alunos do PDF de cartões...');
+          const ab = await f.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+          const names = [];
+          const seen = new Set();
+          let detectedTurma = '';
+          let detectedTurno = '';
+
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const info = await extractHeaderFromPdfPage(page);
+            if (info && info.nome) {
+              const key = normNoAccents(info.nome);
+              if (!seen.has(key)) {
+                seen.add(key);
+                names.push(info.nome);
+              }
+              if (!detectedTurma && info.turma) detectedTurma = info.turma;
+              if (!detectedTurno && info.turno) detectedTurno = info.turno;
+            }
+          }
+
+          if (names.length === 0) {
+            showToast('Este PDF parece escaneado (sem texto embutido). Para PDFs escaneados, use a Aba 3 diretamente!');
+            e.target.value = '';
+            return;
+          }
+
+          names.sort((a, b) => PT_BR_COLLATOR.compare(a, b));
+          const cls = getActiveClass();
+          cls.students = names;
+          if (detectedTurma) cls.name = detectedTurma;
+          if (detectedTurno) cls.shift = detectedTurno;
+          $('textareaRoster').value = names.join('\n');
+          saveState();
+          refreshAllViews();
+          showToast(`${names.length} estudantes importados (${cls.name}${cls.shift ? ' • ' + cls.shift : ''})!`);
+        } catch (err) {
+          console.error(err);
+          showToast(`Erro ao ler PDF: ${err.message}`);
+        } finally {
+          e.target.value = '';
+        }
+      });
+      $('inputImportRoster').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const txt = await f.text();
+        const lines = txt.split(/\r?\n/).map((l) => l.split(/[;,]/)[0]).join('\n');
+        const list = parseRosterText(lines);
+        getActiveClass().students = list;
+        $('textareaRoster').value = list.join('\n');
+        saveState(); refreshAllViews();
+        showToast(`${list.length} estudantes importados!`);
+        e.target.value = '';
+      });
+      $('btnLoadSampleRoster').addEventListener('click', () => {
+        const sample = ['Ana Beatriz Santos Oliveira', 'Bruno Henrique Costa Lima', 'Carlos Eduardo Ferreira Souza', 'Daniela Almeida Nascimento', 'Eduardo Martins Rocha'];
+        getActiveClass().students = sample;
+        $('textareaRoster').value = sample.join('\n');
+        saveState(); refreshAllViews();
+      });
+      $('btnClearRoster').addEventListener('click', () => {
+        getActiveClass().students = [];
+        $('textareaRoster').value = '';
+        saveState(); refreshAllViews();
+      });
+
+      document.querySelectorAll('input[name="batchMode"]').forEach((rad) => {
+        rad.addEventListener('change', (e) => {
+          state.prefs.batchMode = e.target.value;
+          saveState(); refreshAllViews();
+        });
+      });
+      $('selectBatchModeCorrigir').addEventListener('change', (e) => {
+        state.prefs.batchMode = e.target.value;
+        saveState(); refreshAllViews();
+      });
+      $('numStartIndex').addEventListener('change', (e) => {
+        state.prefs.startIndex = Math.max(1, Number(e.target.value) || 1);
+        saveState(); updateNextStudentBanner();
+      });
+
+      // Câmera
+      $('btnStartCamera').addEventListener('click', startCamera);
+      $('btnStopCamera').addEventListener('click', stopCamera);
+      $('btnCaptureNow').addEventListener('click', () => captureCameraFrame(null));
+      $('btnSwitchCamera').addEventListener('click', () => { state.cameraFacing = state.cameraFacing === 'environment' ? 'user' : 'environment'; startCamera(); });
+      $('btnTorch').addEventListener('click', async () => {
+        if (!state.cameraStream) return;
+        state.torchOn = !state.torchOn;
+        try { await state.cameraStream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: state.torchOn }] }); } catch (_) {}
+      });
+      $('inputNativePhoto').addEventListener('change', (e) => { if (e.target.files.length) handleBatchUpload(e.target.files); e.target.value = ''; });
+      $('btnUndoLastScan').addEventListener('click', () => {
+        if (!state.results.length) return;
+        const removed = state.results.pop();
+        inMemoryCanvases.delete(removed.id);
+        if (state.currentResultId === removed.id) {
+          state.currentResultId = state.results.length ? state.results[state.results.length - 1].id : null;
+        }
+        saveState(); refreshAllViews();
+        showToast(`Removida a última prova (${removed.studentName}).`);
+      });
+
+      // Upload PDF/Imagens & Cancelar
+      const dz = $('pdfDropzone');
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('dragover'); if (e.dataTransfer.files.length) handleBatchUpload(e.dataTransfer.files); });
+      $('inputFileUpload').addEventListener('change', (e) => { if (e.target.files.length) handleBatchUpload(e.target.files); e.target.value = ''; });
+      $('btnCancelBatch').addEventListener('click', () => { state.batchCancelRequested = true; });
+
+      // Simulações
+      $('btnSimulateCard').addEventListener('click', async () => {
+        const cls = getActiveClass();
+        const next = getNextRosterAssignment();
+        const stName = next ? next.name : 'MARINA VASCONCELOS LEITE';
+        const c = generateSimulatedCardCanvas(getActiveOrder(), stName, cls.name || '2º B', cls.shift || 'INTEGRAL 7H', 0);
+        await processAndAddExam(c, { originLabel: 'Simulação Individual', showInInspector: true });
+        saveState(); refreshAllViews();
+        showToast('Cartão simulado processado (OMR + OCR) e adicionado à fila!');
+      });
+
+      $('btnSimulateBatch').addEventListener('click', async () => {
+        const cls = getActiveClass();
+        const fallbackNames = [
+          'ZULEICA MENDES FERREIRA',
+          'CARLOS EDUARDO FERREIRA SOUZA',
+          'MARINA VASCONCELOS LEITE',
+          'EDUARDO MARTINS ROCHA',
+          'ANA BEATRIZ SANTOS OLIVEIRA'
+        ];
+        $('pdfProgressWrap').classList.add('visible');
+        for (let i = 0; i < 5; i++) {
+          const next = getNextRosterAssignment();
+          const stName = next ? next.name : (cls.students[i] || fallbackNames[i]);
+          $('pdfProgressText').textContent = `Simulando e lendo prova ${i + 1} de 5...`;
+          $('pdfProgressPct').textContent = `${(i + 1) * 20}%`;
+          $('pdfProgressFill').style.width = `${(i + 1) * 20}%`;
+          const c = generateSimulatedCardCanvas(getActiveOrder(), stName, cls.name || '2º B', cls.shift || 'INTEGRAL 7H', i);
+          await processAndAddExam(c, { originLabel: `Lote Simulado ${i + 1}/5`, showInInspector: i === 4 });
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        $('pdfProgressWrap').classList.remove('visible');
+        saveState(); refreshAllViews();
+        showToast('Lote de 5 provas simuladas corrigido! Veja na aba 4 em ordem alfabética.');
+      });
+
+      // Calibração
+      $('rangeThreshold').value = state.prefs.thresholdPct;
+      $('lblThresholdVal').textContent = `${state.prefs.thresholdPct}%`;
+      $('numCalibDx').value = state.prefs.calibDx;
+      $('numCalibDy').value = state.prefs.calibDy;
+      $('numCalibHdrDy').value = state.prefs.calibHdrDy || 0;
+      $('chkAutoSnap').checked = state.prefs.autoSnap;
+
+      $('rangeThreshold').addEventListener('input', (e) => { state.prefs.thresholdPct = Number(e.target.value); $('lblThresholdVal').textContent = `${state.prefs.thresholdPct}%`; saveState(); });
+      $('numCalibDx').addEventListener('change', (e) => { state.prefs.calibDx = Number(e.target.value) || 0; saveState(); });
+      $('numCalibDy').addEventListener('change', (e) => { state.prefs.calibDy = Number(e.target.value) || 0; saveState(); });
+      $('numCalibHdrDy').addEventListener('change', (e) => { state.prefs.calibHdrDy = Number(e.target.value) || 0; saveState(); });
+      $('chkAutoSnap').addEventListener('change', (e) => { state.prefs.autoSnap = e.target.checked; saveState(); });
+
+      $('btnReprocessCurrent').addEventListener('click', async () => {
+        const rec = getCurrentResult();
+        const mem = rec ? inMemoryCanvases.get(rec.id) : null;
+        if (!rec || !mem || !mem.sourceCanvas) return showToast('Imagem original indisponível para reprocessar.');
+        await processAndAddExam(mem.sourceCanvas, {
+          existingResultId: rec.id,
+          originLabel: rec.originLabel,
+          explicitCorners: rec.detectedAuto ? null : rec.corners,
+          showInInspector: true
+        });
+        saveState(); refreshAllViews();
+        showToast('Prova reprocessada!');
+      });
+
+      // Fila e Navegação na Conferência
+      document.querySelectorAll('.queue-filter').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.queue-filter').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.queueFilter = btn.dataset.qfilter;
+          renderBatchQueue();
+        });
+      });
+
+      $('batchQueueStrip').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-queue-id]');
+        if (!chip) return;
+        state.currentResultId = chip.dataset.queueId;
+        state.manualCornerMode = false;
+        renderBatchQueue();
+        renderInspection();
+      });
+
+      const stepInspection = (delta) => {
+        const sorted = state.results.slice().sort((a, b) => (a.batchSeq || 0) - (b.batchSeq || 0));
+        const idx = sorted.findIndex((r) => r.id === state.currentResultId);
+        if (idx >= 0 && sorted[idx + delta]) {
+          state.currentResultId = sorted[idx + delta].id;
+          state.manualCornerMode = false;
+          renderBatchQueue();
+          renderInspection();
+        }
+      };
+      $('btnPrevExam').addEventListener('click', () => stepInspection(-1));
+      $('btnNextExam').addEventListener('click', () => stepInspection(1));
+
+      $('inspectCanvas').addEventListener('click', (e) => {
+        if (state.manualCornerMode) return;
+        const rec = getCurrentResult();
+        if (!rec || !rec.bubblesGrid || !rec.rawRows) return;
+        const rect = e.target.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * WARP_W;
+        const y = ((e.clientY - rect.top) / rect.height) * WARP_H;
+        for (let q = 0; q < TOTAL_QUESTIONS; q++) {
+          for (let c = 0; c < 5; c++) {
+            const b = rec.bubblesGrid[q][c];
+            if (Math.hypot(x - b.x, y - b.y) <= BUBBLE_R + 7) {
+              toggleBubbleOverride(q, LETTERS[c]);
+              return;
+            }
+          }
+        }
+      });
+
+      $('inspectDetailList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.mini-opt');
+        if (btn && !btn.disabled) toggleBubbleOverride(Number(btn.dataset.q), btn.dataset.opt);
+      });
+
+      const commitStudentEditAndAdvance = (advance) => {
+        const rec = getCurrentResult();
+        if (!rec) return;
+        rec.studentName = $('inputStudentName').value.trim() || rec.studentName;
+        rec.studentClass = $('inputStudentClass').value.trim() || rec.studentClass;
+        rec.studentShift = $('inputStudentShift').value.trim();
+        rec.needsOcrReview = false;
+        saveState();
+        refreshAllViews();
+        showToast(`Alterações salvas para "${rec.studentName}"!`);
+        if (advance) stepInspection(1);
+      };
+      $('btnSaveResult').addEventListener('click', () => commitStudentEditAndAdvance(false));
+      $('inputStudentName').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitStudentEditAndAdvance(true); }
+      });
+
+      // 4 Cantos manuais
+      initManualCornerDragging();
+      $('btnToggleManualCorners').addEventListener('click', () => {
+        const rec = getCurrentResult();
+        if (!rec) return;
+        state.manualCornerMode = true;
+        state.manualCorners = JSON.parse(JSON.stringify(rec.corners));
+        renderInspection();
+      });
+      $('btnCancelManualCorners').addEventListener('click', () => { state.manualCornerMode = false; renderInspection(); });
+      $('btnApplyManualCorners').addEventListener('click', async () => {
+        const rec = getCurrentResult();
+        const mem = rec ? inMemoryCanvases.get(rec.id) : null;
+        if (!rec || !mem || !mem.sourceCanvas || !state.manualCorners) return;
+        state.manualCornerMode = false;
+        await processAndAddExam(mem.sourceCanvas, {
+          existingResultId: rec.id,
+          originLabel: rec.originLabel,
+          forceName: $('inputStudentName').value.trim() || rec.studentName,
+          forceClass: $('inputStudentClass').value.trim() || rec.studentClass,
+          forceShift: $('inputStudentShift').value.trim() || rec.studentShift,
+          explicitCorners: state.manualCorners,
+          showInInspector: true
+        });
+        saveState(); refreshAllViews();
+        showToast('Cantos aplicados e prova recorrigida!');
+      });
+
+      // Planilha Alfabética & Exportação
+      $('selectSortResults').addEventListener('change', renderResults);
+      $('selectFilterClass').addEventListener('change', renderResults);
+      $('inputSearchStudent').addEventListener('input', renderResults);
+      $('chkIncludeAbsent').addEventListener('change', renderResults);
+
+      $('resultsTableBody').addEventListener('change', (e) => {
+        const nid = e.target.dataset.editName, cid = e.target.dataset.editClass, sid = e.target.dataset.editShift;
+        if (nid) {
+          const rec = state.results.find((r) => r.id === nid);
+          if (rec) { rec.studentName = e.target.value; rec.needsOcrReview = false; saveState(); renderBatchQueue(); renderRosterUI(); }
+        }
+        if (cid) {
+          const rec = state.results.find((r) => r.id === cid);
+          if (rec) { rec.studentClass = e.target.value; saveState(); }
+        }
+        if (sid) {
+          const rec = state.results.find((r) => r.id === sid);
+          if (rec) { rec.studentShift = e.target.value; saveState(); }
+        }
+      });
+
+      $('resultsTableBody').addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-del-res]');
+        if (delBtn) {
+          const id = delBtn.dataset.delRes;
+          state.results = state.results.filter((r) => r.id !== id);
+          inMemoryCanvases.delete(id);
+          if (state.currentResultId === id) state.currentResultId = state.results.length ? state.results[state.results.length - 1].id : null;
+          saveState(); refreshAllViews();
+          return;
+        }
+        const viewBtn = e.target.closest('[data-view-res]');
+        if (viewBtn) {
+          state.currentResultId = viewBtn.dataset.viewRes;
+          state.manualCornerMode = false;
+          switchTab('corrigir');
+          renderBatchQueue();
+          renderInspection();
+        }
+      });
+
+      $('btnExportXlsx').addEventListener('click', exportExcelXlsx);
+      $('btnExportCsv').addEventListener('click', exportCsvAlphabetical);
+      $('btnPrintReport').addEventListener('click', () => window.print());
+      $('btnClearResults').addEventListener('click', () => {
+        if (!state.results.length) return;
+        state.results = [];
+        state.currentResultId = null;
+        inMemoryCanvases.clear();
+        saveState(); refreshAllViews();
+        showToast('Todas as provas corrigidas foram limpas.');
+      });
+    }
+
+    // Init
+    loadState();
+    renderInstitutionalLogos();
+    bindEvents();
+    refreshAllViews();
+  })();
+  </script>
+</body>
+</html>
