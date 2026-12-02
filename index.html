@@ -2397,6 +2397,7 @@
         ? state.classes.filter((c) => normNoAccents(c.name) === normTurma)
         : [];
       const searchClasses = matchingClasses.length ? matchingClasses : state.classes;
+
       let best = null;
       let bestSim = 0;
 
@@ -3596,6 +3597,8 @@
       const cls = getActiveClass();
       const todayStr = new Date().toLocaleDateString('pt-BR');
       const qHeaders = Array.from({ length: TOTAL_QUESTIONS }, (_, i) => `Q${String(i + 1).padStart(2, '0')}`);
+
+
       const buildSheetFromRows = (sheetRows, turmaTitulo) => {
         const aoa = [
           ['CENTRO INTEGRADO DE EDUCAÇÃO DO CONDE (CIEC) — REDE ESTADUAL • CONDE – BAHIA'],
